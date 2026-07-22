@@ -56,7 +56,8 @@ Version: 1.0.0
         except Exception:
             pass
 
-        brain_path = get_workspaces_dir() / active_ws.lower() / "brain" / "manifest.json"
+        from surfaces.cli.app import container
+        brain_path = container.get_brain_dir() / "manifest.json"
         claude_mcp = home / ".claude" / "mcp.json"
 
         is_logged_in = profile_path.exists()

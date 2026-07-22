@@ -11,6 +11,13 @@ app = typer.Typer(help="Pull the Company Brain artifact from its hosted repo.")
 @app.callback(invoke_without_command=True)
 def pull(ctx: typer.Context) -> None:
     """Pull the workspace's hosted brain repo, verifying its integrity on load."""
+    # Parked until post-YC (ADR-0005): the api.praxis.in backend does not exist
+    # yet; praxis runs fully local. Unpark by removing this guard.
+    typer.echo(
+        "Cloud sync is post-YC — praxis runs fully local.\n"
+        "Use: praxis build → praxis connect → praxis mcp."
+    )
+    raise typer.Exit(0)
     if ctx.invoked_subcommand is not None:
         return
     console = container.context.console

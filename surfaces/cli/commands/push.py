@@ -24,6 +24,13 @@ def push(
     offline: bool = typer.Option(False, "--offline", help="Force direct git push (dev/offline mode)."),
 ) -> None:
     """Push the built brain artifact to the workspace's hosted brain repo."""
+    # Parked until post-YC (ADR-0005): the api.praxis.in backend does not exist
+    # yet; praxis runs fully local. Unpark by removing this guard.
+    typer.echo(
+        "Cloud sync is post-YC — praxis runs fully local.\n"
+        "Use: praxis build → praxis connect → praxis mcp."
+    )
+    raise typer.Exit(0)
     if ctx.invoked_subcommand is not None:
         return
     console = container.context.console

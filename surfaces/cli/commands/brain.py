@@ -29,7 +29,7 @@ def inspect_brain(
     console.console.print("\n[bold]Praxis Company Brain Inspector[/bold]\n")
     ws_svc = console_ui = container.get_workspace_service()
     active = ws_svc.get_active_workspace()
-    brain_dir = Path.home() / ".praxis" / "workspaces" / active / "brain"
+    brain_dir = container.get_brain_dir()
     if not brain_dir.exists():
         console.warning(f"No compiled brain found for workspace '{active}'. Run 'praxis build' first.")
         return

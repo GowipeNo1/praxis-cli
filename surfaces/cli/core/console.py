@@ -1,0 +1,125 @@
+import sys
+from typing import Any, List, Optional
+from rich.console import Console
+from rich.theme import Theme
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
+from rich.table import Table
+
+# Custom premium theme
+theme = Theme({
+    "info": "cyan",
+    "success": "bold green",
+    "warning": "bold yellow",
+    "error": "bold red",
+    "banner": "bold magenta",
+    "highlight": "bold blue"
+})
+
+class ConsoleUI:
+    def __init__(self):
+        self.console = Console(theme=theme, color_system="auto")
+        self.error_console = Console(theme=theme, color_system="auto", stderr=True)
+
+    def print_banner(self) -> None:
+        from pathlib import Path
+        import json
+        from surfaces.cli.core.paths import get_workspace_dir, get_workspaces_dir
+
+        banner = """
+███████╗██╗     ██████╗ ██████╗ ██╗ ██████╗ ███╗   ██╗
+██╔════╝██║     ██╔══██╗██╔══██╗██║██╔═══██╗████╗  ██║
+█████╗  ██║     ██║  ██║██████╔╝██║██║   ██║██╔██╗ ██║
+██╔══╝  ██║     ██║  ██║██╔══██╗██║██║   ██║██║╚██╗██║
+███████╗███████╗██████╔╝██║  ██║██║╚██████╔╝██║ ╚████║
+╚══════╝╚══════╝╚═════╝ ╚═╝  ╚═╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+
+The Organizational Intelligence Platform
+Version: 1.0.0
+"""
+        self.console.print(banner, style="banner")
+
+        # Dynamic Status Detection for Guided Onboarding Checklist
+        home = Path.home()
+        profile_path = get_workspace_dir() / "profile.json"
+        config_path = Path.cwd() / ".praxis" / "config.toml"
+        
+        # Resolve active workspace dynamically if possible, else default
+        active_ws = "default"
+        try:
+            from surfaces.cli.core.config import ConfigRepository
+            from surfaces.cli.core.workspace import WorkspaceRepository
+            from surfaces.cli.services.workspace_service import WorkspaceService
+            config_repo = ConfigRepository()
+            ws_repo = WorkspaceRepository(get_workspaces_dir())
+            ws_service = WorkspaceService(config_repo, ws_repo)
+            active_ws = ws_service.get_active_workspace()
+        except Exception:
+            pass
+
+        brain_path = get_workspaces_dir() / active_ws.lower() / "brain" / "manifest.json"
+        claude_mcp = home / ".claude" / "mcp.json"
+
+        is_logged_in = profile_path.exists()
+        is_inited = config_path.exists()
+        is_built = brain_path.exists()
+        is_connected = False
+        if claude_mcp.exists():
+            try:
+                content = json.loads(claude_mcp.read_text(encoding="utf-8"))
+                is_connected = "praxis" in content.get("mcpServers", {})
+            except Exception:
+                pass
+
+        self.console.print("[bold]Welcome to Praxis — Company Brain Runtime[/bold]\n")
+        self.console.print("[bold]Getting Started Checklist:[/bold]")
+
+        steps = [
+            ("login", "praxis login", "Set up your device identity", is_logged_in),
+            ("init", "praxis init", "Initialize project workspace", is_inited),
+            ("build", "praxis build", "Compile Company Brain artifact", is_built),
+            ("push", "praxis push", "Publish to Company Brain repo", is_built),
+            ("connect", "praxis connect", "Connect Claude Code / Cursor", is_connected),
+        ]
+
+        next_cmd = None
+        for step_id, cmd, desc, done in steps:
+            icon = "[bold green][✓][/bold green]" if done else "[dim][ ][/dim]"
+            self.console.print(f"  {icon} [bold]{cmd:<16}[/bold] {desc}")
+            if not done and next_cmd is None:
+                next_cmd = cmd
+
+        if next_cmd is None:
+            self.console.print("\n[bold green]✓ All setup steps complete! Your AI agents now have Company Brain intelligence.[/bold green]\n")
+        else:
+            self.console.print(f"\n[bold yellow]Next step:[/bold yellow] Run '[bold]{next_cmd}[/bold]' to proceed.\n")
+
+    def success(self, message: str) -> None:
+        self.console.print(f"[success]✓[/success] {message}")
+
+    def warning(self, message: str) -> None:
+        self.console.print(f"[warning]⚠[/warning] {message}")
+
+    def error(self, message: str) -> None:
+        self.error_console.print(f"[error]✗ Error:[/error] {message}")
+
+    def info(self, message: str) -> None:
+        self.console.print(f"[info]i[/info] {message}")
+
+    def progress_bar(self) -> Progress:
+        return Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(bar_width=40),
+            TaskProgressColumn(),
+            console=self.console
+        )
+
+    def table(self, headers: List[str], rows: List[List[Any]], title: Optional[str] = None) -> None:
+        tbl = Table(title=title, show_header=True, header_style="bold magenta")
+        for header in headers:
+            tbl.add_column(header)
+        for row in rows:
+            tbl.add_row(*[str(cell) for cell in row])
+        self.console.print(tbl)
+
+console_ui = ConsoleUI()

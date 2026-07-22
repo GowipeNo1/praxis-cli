@@ -1,0 +1,45 @@
+from typing import Dict, Any
+from surfaces.cli.core.interfaces import ConfigurationProvider
+from surfaces.cli.contracts.config_contract import ConfigContract
+from surfaces.cli.core.errors import ValidationError
+
+class ConfigService:
+    def __init__(self, config_provider: ConfigurationProvider):
+        self._config_provider = config_provider
+
+    def get_value(self, key: str) -> Any:
+        config_data = self._config_provider.load()
+        contract = ConfigContract.from_dict(config_data)
+        if hasattr(contract, key):
+            return getattr(contract, key)
+        return None
+
+    def set_value(self, key: str, value: Any) -> None:
+        config_data = self._config_provider.load()
+        contract = ConfigContract.from_dict(config_data)
+        if not hasattr(contract, key):
+            raise ValidationError(f"Invalid configuration key: '{key}'")
+            
+        expected_type = type(getattr(ConfigContract(), key)) if hasattr(ConfigContract(), key) else str
+        try:
+            if expected_type is bool and isinstance(value, str):
+                if value.lower() in ("true", "1", "yes"):
+                    casted = True
+                elif value.lower() in ("false", "0", "no"):
+                    casted = False
+                else:
+                    raise ValueError("Invalid boolean string")
+            else:
+                casted = expected_type(value)
+        except Exception:
+            raise ValidationError(f"Value '{value}' cannot be cast to expected type {expected_type.__name__}")
+            
+        setattr(contract, key, casted)
+        self._config_provider.save(contract.to_dict())
+
+    def list_config(self) -> Dict[str, Any]:
+        return self._config_provider.load()
+
+    def reset_to_defaults(self) -> None:
+        contract = ConfigContract()
+        self._config_provider.save(contract.to_dict())

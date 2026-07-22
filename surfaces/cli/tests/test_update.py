@@ -1,0 +1,44 @@
+from unittest.mock import patch
+from typer.testing import CliRunner
+from surfaces.cli.app import app
+from surfaces.cli.services.update_service import UpdateService, parse_version
+
+runner = CliRunner()
+
+
+def test_update_command():
+    result = runner.invoke(app, ["update"])
+    assert result.exit_code == 0
+    assert "Checking for Updates" in result.output
+    assert "Praxis is up to date" in result.output or "Update available" in result.output
+
+
+def test_update_service_up_to_date():
+    service = UpdateService()
+    generator = service.check_for_updates()
+    percents = []
+    try:
+        for val in generator:
+            percents.append(val)
+    except StopIteration as e:
+        assert "Praxis is up to date" in e.value or "Update available" in e.value
+    assert len(percents) > 0
+
+
+def test_parse_version():
+    assert parse_version("v1.9.1") == (1, 9, 1)
+    assert parse_version("1.9.0") == (1, 9, 0)
+    assert parse_version("v2.0.0") > parse_version("v1.9.0")
+
+
+def test_update_service_notification():
+    service = UpdateService()
+    with patch.object(service, "fetch_latest_release", return_value={"tag_name": "v2.0.0"}):
+        notice = service.get_update_notification()
+        assert notice is not None
+        assert "v2.0.0" in notice
+
+    with patch.object(service, "fetch_latest_release", return_value={"tag_name": "v1.0.0"}):
+        notice = service.get_update_notification()
+        assert notice is None
+

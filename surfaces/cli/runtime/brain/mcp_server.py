@@ -127,8 +127,24 @@ class BrainMCPServer:
             target = skills_dir / name
             if not target.exists() or target.parent != skills_dir:
                 raise FileNotFoundError(f"No such skill file: {name}")
-            return {"name": name, "content": target.read_text(encoding="utf-8")}
+            content = target.read_text(encoding="utf-8")
+            self._record_skill_read(name)  # executions/week meter (G6a)
+            return {"name": name, "content": content}
         return {"files": sorted(p.name for p in skills_dir.glob("*.md"))}
+
+    def _record_skill_read(self, name: str) -> None:
+        """Append a timestamped read of a certified skill — the executions/week
+        meter. An agent reading a certified skill IS an execution. Fail-open:
+        metering must never break serving."""
+        try:
+            import datetime
+            import json as _json
+            meter = self._brain.brain_dir.parent / "skill_reads.jsonl"
+            rec = {"skill": name, "at": datetime.datetime.now().isoformat(timespec="seconds")}
+            with meter.open("a", encoding="utf-8") as fh:
+                fh.write(_json.dumps(rec) + "\n")
+        except Exception:
+            pass
 
     @staticmethod
     def _claim_view(c) -> Dict:

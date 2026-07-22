@@ -58,6 +58,29 @@ def test_wire_and_format_constants_preserved():
     assert 'PROTOCOL_VERSION = "2024-11-05"' in text
 
 
+def test_skill_read_meter_records_executions(tmp_path):
+    """Reading a certified skill appends a timestamped event (executions/week meter, G6a)."""
+    from surfaces.cli.runtime.brain.artifact import write_artifact, load_artifact
+    from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
+
+    brain_dir = tmp_path / "brain"
+    write_artifact(
+        brain_dir, workspace_id="w", workspace_name="w", repositories=[],
+        entities=[], claims=[], relationships=[], skills={"rule.md": "# Rule\nAlways X.\n"},
+    )
+    server = BrainMCPServer(load_artifact(brain_dir, verify=True))
+
+    meter = brain_dir.parent / "skill_reads.jsonl"
+    assert not meter.exists()
+    server.call_tool("skills", {"name": "rule.md"})          # a read = an execution
+    server.call_tool("skills", {})                           # listing is NOT an execution
+    server.call_tool("skills", {"name": "rule.md"})
+    lines = meter.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2, "one metered event per skill read, listing excluded"
+    import json
+    assert json.loads(lines[0])["skill"] == "rule.md" and json.loads(lines[0])["at"]
+
+
 def test_connect_supports_claude_and_antigravity():
     ids = {t.id for t in ConnectService().targets()}
     assert {"claude", "antigravity"} <= ids

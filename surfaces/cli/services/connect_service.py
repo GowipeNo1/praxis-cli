@@ -19,8 +19,27 @@ from surfaces.cli.contracts.connect_contract import (
 from surfaces.cli.core.errors import ConnectError
 
 
-def _mcp_entry() -> Dict:
-    return {"command": "praxis", "args": ["mcp"]}
+def _mcp_entry(
+    remote: Optional[str] = None,
+    *,
+    token: Optional[str] = None,
+    workspace_id: Optional[str] = None,
+) -> Dict:
+    """The MCP server entry to write.
+
+    Default: local stdio serving (`praxis mcp`). With `remote` set, an HTTP entry
+    pointing at the serving gateway (ADR-0006) — the tool serves fileless from the
+    cloud, materializing no local brain dir.
+    """
+    if not remote:
+        return {"command": "praxis", "args": ["mcp"]}
+    url = remote.rstrip("/") + "/mcp"
+    if workspace_id:
+        url += f"?workspace_id={workspace_id}"
+    entry: Dict = {"type": "http", "url": url}
+    if token:
+        entry["headers"] = {"Authorization": f"Bearer {token}"}
+    return entry
 
 
 class ConnectService:
@@ -68,8 +87,19 @@ class ConnectService:
 
     # ── Operations ────────────────────────────────────────────────────────────
 
-    def connect(self, target_id: str) -> ConnectResult:
-        """Write the Praxis MCP entry into the tool's config (merge, idempotent)."""
+    def connect(
+        self,
+        target_id: str,
+        *,
+        remote: Optional[str] = None,
+        token: Optional[str] = None,
+        workspace_id: Optional[str] = None,
+    ) -> ConnectResult:
+        """Write the Praxis MCP entry into the tool's config (merge, idempotent).
+
+        `remote` (a gateway base URL) writes an HTTP entry that serves fileless
+        from the cloud (ADR-0006); omit it for the default local stdio entry.
+        """
         target = self.get_target(target_id)
         if not target.is_detected:
             return ConnectResult(
@@ -82,7 +112,7 @@ class ConnectService:
 
         data = self._read_config(target.config_path)
         servers = data.setdefault("mcpServers", {})
-        desired = _mcp_entry()
+        desired = _mcp_entry(remote, token=token, workspace_id=workspace_id)
 
         if servers.get(MCP_SERVER_KEY) == desired:
             return ConnectResult(

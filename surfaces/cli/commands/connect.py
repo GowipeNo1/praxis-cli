@@ -26,13 +26,24 @@ def connect(
     tool: Optional[str] = typer.Argument(None, help="Tool to configure (e.g. claude)"),
     list_tools: bool = typer.Option(False, "--list", "-l", help="Show tool status"),
     remove: Optional[str] = typer.Option(None, "--remove", "-r", help="Remove the Praxis entry from a tool"),
+    remote: Optional[str] = typer.Option(None, "--remote", help="Serve fileless from a gateway URL (else local stdio)."),
+    workspace: Optional[str] = typer.Option(None, "--workspace", "-w", help="Workspace id for --remote (else PRAXIS_CLOUD_WORKSPACE)."),
     json_out: bool = typer.Option(False, "--json", help="Output as JSON"),
 ) -> None:
-    """Connect AI tools (Claude Code) to your Company Brain over MCP."""
+    """Connect AI tools (Claude Code) to your Company Brain over MCP.
+
+    Default writes a local stdio entry (`praxis mcp`). With --remote <url> the
+    tool serves straight from the cloud gateway (ADR-0006) — no local brain dir.
+    """
+    import os
+
     from surfaces.cli.services.connect_service import ConnectService
     from surfaces.cli.core.errors import ConnectError
 
     svc = ConnectService()
+    token = os.environ.get("PRAXIS_CLOUD_TOKEN") if remote else None
+    workspace_id = (workspace or os.environ.get("PRAXIS_CLOUD_WORKSPACE")) if remote else None
+    conn = lambda tid: svc.connect(tid, remote=remote, token=token, workspace_id=workspace_id)
 
     try:
         if list_tools:
@@ -44,10 +55,13 @@ def connect(
             _show_results([result], json_out)
             return
 
+        if remote and not token:
+            typer.echo("  Note: PRAXIS_CLOUD_TOKEN not set — writing a gateway entry with no auth header.", err=True)
+
         if tool:
-            results = [svc.connect(tool)]
+            results = [conn(tool)]
         else:
-            results = [svc.connect(t.id) for t in svc.targets()]
+            results = [conn(t.id) for t in svc.targets()]
         _show_results(results, json_out)
 
         if any(r.action == "configured" for r in results):

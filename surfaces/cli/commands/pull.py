@@ -1,52 +1,64 @@
-"""praxis pull — Pull the hosted Company Brain into the local workspace."""
+"""praxis pull — pull the sealed Company Brain from the serving gateway (ADR-0006).
+
+Explicit opt-in (offline / inspection), NOT the default consumption path — that
+is `praxis connect --remote`, which serves fileless. `pull` downloads the sealed
+artifact, unpacks it into the local brain dir, and re-checks the ADR-0003 seal
+(`load_artifact(verify=True)`), so a tampered blob fails closed on your machine.
+
+Gateway URL comes from --remote or PRAXIS_CLOUD_URL; the bearer token from
+PRAXIS_CLOUD_TOKEN (env only).
+"""
 from __future__ import annotations
+
+import os
+from typing import Optional
 
 import typer
 
 from surfaces.cli.app import container
 
-app = typer.Typer(help="Pull the Company Brain artifact from its hosted repo.")
+app = typer.Typer(help="Pull the sealed Company Brain from the serving gateway.")
 
 
 @app.callback(invoke_without_command=True)
-def pull(ctx: typer.Context) -> None:
-    """Pull the workspace's hosted brain repo, verifying its integrity on load."""
-    # Parked until post-YC (ADR-0005): the api.praxis.in backend does not exist
-    # yet; praxis runs fully local. Unpark by removing this guard.
-    typer.echo(
-        "Cloud sync is post-YC — praxis runs fully local.\n"
-        "Use: praxis build → praxis connect → praxis mcp."
-    )
-    raise typer.Exit(0)
+def pull(
+    ctx: typer.Context,
+    remote: Optional[str] = typer.Option(None, "--remote", help="Gateway base URL (else PRAXIS_CLOUD_URL)."),
+    workspace: Optional[str] = typer.Option(None, "--workspace", "-w", help="Workspace id (else active workspace)."),
+) -> None:
+    """Download, unpack, and integrity-verify the workspace's sealed brain."""
     if ctx.invoked_subcommand is not None:
         return
     console = container.context.console
-    brain_dir = container.get_brain_dir()
-    store = container.get_brain_store()
-
-    from surfaces.cli.core.workspace import WorkspaceRepository
-    from surfaces.cli.services.workspace_service import WorkspaceService
-    ws_repo = WorkspaceRepository(container.context.workspace_dir.parent / "workspaces")
-    ws_service = WorkspaceService(container.context.config_provider, ws_repo)
-    workspace_id = ws_service.get_active_workspace()
-
-    console.console.print(f"\n[bold]Pulling Company Brain[/bold] ({workspace_id})...\n")
-    result = store.pull(workspace_id, brain_dir)
-
-    if not result.success:
-        console.console.print(f"  [bold red]✗[/bold red] {result.detail}\n")
-        raise typer.Exit(1)
-
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from surfaces.cli.services import cloud_client
     from surfaces.cli.core.errors import BrainError
+
+    base_url = remote or os.environ.get("PRAXIS_CLOUD_URL")
+    if not base_url:
+        console.warning("No gateway URL. Pass --remote <url> or set PRAXIS_CLOUD_URL.")
+        raise typer.Exit(1)
+    token = os.environ.get("PRAXIS_CLOUD_TOKEN")
+
+    workspace_id = workspace
+    if not workspace_id:
+        from surfaces.cli.core.workspace import WorkspaceRepository
+        from surfaces.cli.services.workspace_service import WorkspaceService
+        ws_repo = WorkspaceRepository(container.context.workspace_dir.parent / "workspaces")
+        ws_service = WorkspaceService(container.context.config_provider, ws_repo)
+        workspace_id = ws_service.get_active_workspace()
+
+    brain_dir = container.get_brain_dir()
+    console.console.print(f"\n[bold]Pulling sealed brain[/bold] ({workspace_id}) ← {base_url}\n")
     try:
-        brain = load_artifact(brain_dir, verify=True)
+        brain = cloud_client.pull(workspace_id, base_url, token, brain_dir)
+    except cloud_client.CloudError as exc:
+        console.console.print(f"  [bold red]✗[/bold red] gateway rejected the pull ({exc})\n")
+        raise typer.Exit(1)
     except BrainError as exc:
-        console.console.print(f"  [bold red]✗[/bold red] {exc}\n")
+        console.console.print(f"  [bold red]✗[/bold red] integrity check failed — {exc}\n")
         raise typer.Exit(1)
 
     console.success(
         f"Pulled and verified — {brain.manifest.knowledge_nodes} entities · "
         f"{brain.manifest.claims} claims"
     )
-    console.console.print(f"  [bold]Source:[/bold] {result.repo_url}\n")

@@ -22,6 +22,9 @@ def test_sync_service_auto_push_schedule(tmp_path: Path):
     # Should no longer be due (< 3600 seconds)
     assert svc.is_auto_push_due() is False
 
-def test_push_auto_cli_command():
-    result = runner.invoke(app, ["push", "--auto"])
-    assert result.exit_code == 0
+def test_push_requires_a_gateway_url():
+    # push was rewired to the ADR-0006 gateway; the parked GitHub-App --auto
+    # sync is gone. With no --remote and no PRAXIS_CLOUD_URL it fails with guidance.
+    result = runner.invoke(app, ["push"], env={"PRAXIS_CLOUD_URL": ""})
+    assert result.exit_code == 1
+    assert "gateway url" in result.output.lower()

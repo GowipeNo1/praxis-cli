@@ -14,6 +14,6 @@ class GraphEventProvider:
             event_id=f"evt_graph_{uuid.uuid4().hex[:8]}",
             type=event_type,
             source=self.provider_name,
-            timestamp=datetime.datetime.utcnow().isoformat(),
+            timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
             payload=payload,
         )

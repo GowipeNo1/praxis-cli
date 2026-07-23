@@ -47,7 +47,7 @@ def publish_event(
         event_id=f"evt_cli_{uuid.uuid4().hex[:8]}",
         type=event_type,
         source="cli",
-        timestamp=datetime.datetime.utcnow().isoformat(),
+        timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
         payload=payload,
     )
 

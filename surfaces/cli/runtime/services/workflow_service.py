@@ -30,7 +30,7 @@ class WorkflowService:
         if not workflow:
             raise WorkflowRuntimeError(f"Workflow not found: {workflow_id}")
 
-        started_at = datetime.datetime.utcnow().isoformat()
+        started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
         
         try:
             task_res = self._executor.execute(repo_name, workflow, self._runtime, self._policy_runtime)
@@ -39,7 +39,7 @@ class WorkflowService:
             task_res = [{"error": str(e)}]
             status = ExecutionStatus.FAILED
 
-        completed_at = datetime.datetime.utcnow().isoformat()
+        completed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
         diag = {
             "workflow": workflow.id,

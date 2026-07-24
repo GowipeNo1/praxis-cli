@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "praxis-cli"
-version = "0.1.1"
+version = "0.1.2"
 description = "Praxis — compile your repositories into a Company Brain that AI agents use through MCP."
 readme = "README.md"
 requires-python = ">=3.10"

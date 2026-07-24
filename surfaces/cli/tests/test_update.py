@@ -35,12 +35,12 @@ def test_update_service_notification():
     service = UpdateService()
     # Pin the installed version so the test isn't coupled to the real package version.
     with patch("surfaces.cli.services.update_service.current_version", return_value="1.9.0"):
-        with patch.object(service, "fetch_latest_release", return_value={"tag_name": "v2.0.0"}):
+        with patch.object(service, "fetch_latest_version", return_value="2.0.0"):
             notice = service.get_update_notification()
             assert notice is not None
             assert "v2.0.0" in notice
 
-        with patch.object(service, "fetch_latest_release", return_value={"tag_name": "v1.0.0"}):
+        with patch.object(service, "fetch_latest_version", return_value="1.0.0"):
             notice = service.get_update_notification()
             assert notice is None
 

@@ -46,8 +46,10 @@ def test_rebrand_complete_no_residual_eldrion():
     """User-facing rebrand is total: no 'eldrion' identifier survives in the package."""
     hits = []
     for f in _source_files():
-        text = f.read_text(encoding="utf-8", errors="ignore")
-        if "eldrion" in text.lower():
+        # eldrion.in is the deliberate distribution host (the pip index the updater
+        # checks); allow the domain, still catch any other residual eldrion branding.
+        text = f.read_text(encoding="utf-8", errors="ignore").lower().replace("eldrion.in", "")
+        if "eldrion" in text:
             hits.append(str(f.relative_to(PKG_ROOT)))
     assert not hits, "residual 'eldrion' in: " + ", ".join(hits)
 

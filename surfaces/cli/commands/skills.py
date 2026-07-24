@@ -1,0 +1,199 @@
+"""praxis skills — distill claims into certified SKILL.md files.
+
+    praxis skills draft     cluster surviving claims -> draft one SKILL.md per topic
+    praxis skills list      show drafts and certified skills
+    praxis skills approve   promote a draft to certified (refuses any [uncited] step)
+
+Drafts live under <store>/drafts, certified under <store>/certified, where <store>
+is $PRAXIS_SKILLS_DIR or ./.praxis/skills. `praxis build` folds the certified store
+into the sealed brain's skills/ namespace; `praxis mcp` (and the cloud gateway)
+serve exactly those certified files.
+
+Ported from the praxis compiler repo (the deterministic, third-party-LLM-free
+partner path, ADR-0005): claims come from a repo's OWN markdown via local_docs,
+or the cached spike threads. Faithful either way — the object of every claim is a
+verbatim substring of its evidence (ADR-0001).
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Dict, List
+
+import typer
+
+from surfaces.cli.runtime.skills.skill_distiller import (
+    SkillDraft,
+    distill,
+    is_certifiable,
+    render_skill,
+)
+
+app = typer.Typer(help="Distill claims into certified, evidence-cited skills.")
+
+DEFAULT_CACHE = Path("data/cache/ruff")
+DEFAULT_REPO = "astral-sh/ruff"
+
+
+# ── store layout (pure, testable) ──────────────────────────────────────────────
+
+def skills_store() -> Path:
+    env = os.environ.get("PRAXIS_SKILLS_DIR")
+    return Path(env) if env else Path.cwd() / ".praxis" / "skills"
+
+
+def _drafts_dir(store: Path) -> Path:
+    return store / "drafts"
+
+
+def _certified_dir(store: Path) -> Path:
+    return store / "certified"
+
+
+def write_drafts(drafts: List[SkillDraft], store: Path) -> List[str]:
+    """Render each draft to <store>/drafts/<name>.md. Returns the filenames."""
+    out = _drafts_dir(store)
+    out.mkdir(parents=True, exist_ok=True)
+    names = []
+    for d in drafts:
+        fname = f"{d.name}.md"
+        (out / fname).write_text(render_skill(d), encoding="utf-8")
+        names.append(fname)
+    return names
+
+
+def list_skills(store: Path) -> Dict[str, List[str]]:
+    def _md(p: Path) -> List[str]:
+        return sorted(f.name for f in p.glob("*.md")) if p.exists() else []
+    return {"drafts": _md(_drafts_dir(store)), "certified": _md(_certified_dir(store))}
+
+
+def collect_certified(store: Path) -> Dict[str, str]:
+    """Every certified skill as {filename: content}, ready to fold into a brain
+    artifact's `skills/` namespace via write_artifact. Empty if nothing certified."""
+    cert = _certified_dir(store)
+    if not cert.exists():
+        return {}
+    return {f.name: f.read_text(encoding="utf-8") for f in sorted(cert.glob("*.md"))}
+
+
+def approve_skill(name: str, store: Path) -> Path:
+    """Promote <store>/drafts/<name> to <store>/certified/<name>. Refuses any draft
+    with an [uncited] step (ADR-0002). Raises ValueError on missing/uncited."""
+    if not name.endswith(".md"):
+        name = f"{name}.md"
+    src = _drafts_dir(store) / name
+    if src.parent != _drafts_dir(store) or not src.exists():
+        raise ValueError(f"no such draft: {name}")
+    md = src.read_text(encoding="utf-8")
+    if not is_certifiable(md):
+        raise ValueError(
+            f"{name} has an [uncited] step — fix its source evidence before approving; "
+            f"certification refuses unsourced steps (ADR-0002)."
+        )
+    dst = _certified_dir(store)
+    dst.mkdir(parents=True, exist_ok=True)
+    target = dst / name
+    target.write_text(md, encoding="utf-8")
+    src.unlink()
+    return target
+
+
+# ── claim sourcing ──────────────────────────────────────────────────────────────
+
+def compile_cached_threads(cache: Path, repo: str):
+    """Compile cached threads -> (entities, claims). Entities deduped by id (one
+    Process entity per thread). Shared by `draft` (claims only) and `build`."""
+    from surfaces.cli.runtime.compiler.providers.conversation import ConversationCompiler
+    from surfaces.cli.runtime.connector.connectors.github_threads import ingest
+
+    _, chunks = ingest(cache, "ws", repo)
+    comp = ConversationCompiler()
+    entities, claims = {}, []
+    for ch in chunks:
+        ents, cl, _ = comp.compile_chunk(ch, "ws")
+        for e in ents:
+            entities[e.id] = e
+        claims.extend(cl)
+    return list(entities.values()), claims
+
+
+def compile_repo_docs(repo_path, repo: str):
+    """Compile a repo's own markdown docs -> (entities, claims), fully offline.
+
+    The partner path (ADR-0005): a team's conventions come from its OWN docs with
+    NO third-party LLM. Same shape as compile_cached_threads — local_docs.ingest
+    feeds the identical ConversationCompiler, so faithfulness + permalinks hold."""
+    from surfaces.cli.runtime.compiler.providers.conversation import ConversationCompiler
+    from surfaces.cli.runtime.connector.connectors.local_docs import ingest as ingest_docs
+
+    _, chunks = ingest_docs(repo_path, "ws", repo)
+    comp = ConversationCompiler()
+    entities, claims = {}, []
+    for ch in chunks:
+        ents, cl, _ = comp.compile_chunk(ch, "ws")
+        for e in ents:
+            entities[e.id] = e
+        claims.extend(cl)
+    return list(entities.values()), claims
+
+
+# ── CLI commands (thin wrappers over the pure core) ─────────────────────────────
+
+@app.command()
+def draft(
+    docs: Path = typer.Option(
+        None, help="Draft from a repo's own markdown docs (offline, no LLM) instead of cached threads."
+    ),
+    cache: Path = typer.Option(DEFAULT_CACHE, help="Cached threads dir to source claims from."),
+    repo: str = typer.Option(DEFAULT_REPO, help="Repo slug for the cached threads (or docs source label)."),
+) -> None:
+    """Cluster surviving claims and draft one SKILL.md per topic into drafts/.
+
+    Default: the cached spike threads. `--docs <repo>`: the repo's own markdown
+    (CONTRIBUTING/ADRs/README) via local_docs — the deterministic, third-party-LLM-free
+    partner path (ADR-0005), mirroring `build --docs`."""
+    if docs is not None:
+        if not docs.exists():
+            typer.echo(f"No repo at {docs}", err=True)
+            raise typer.Exit(1)
+        source_repo = repo if repo != DEFAULT_REPO else f"local/{docs.resolve().name}"
+        _, claims = compile_repo_docs(docs, source_repo)
+    else:
+        if not cache.exists():
+            typer.echo(f"No cache at {cache} — run the connector fetch first.", err=True)
+            raise typer.Exit(1)
+        _, claims = compile_cached_threads(cache, repo)
+    drafts = distill(claims)
+    store = skills_store()
+    names = write_drafts(drafts, store)
+    typer.echo(f"Drafted {len(names)} skill(s) from {len(claims)} claims -> {_drafts_dir(store)}")
+    for d in drafts:
+        cited = sum(1 for s in d.steps if s.evidence_url)
+        flag = "" if cited == len(d.steps) else f"  [{len(d.steps) - cited} UNCITED]"
+        typer.echo(f"  {d.name}.md  ({len(d.steps)} steps, {cited} cited){flag}")
+
+
+@app.command("list")
+def list_cmd() -> None:
+    """List draft and certified skills."""
+    store = skills_store()
+    listing = list_skills(store)
+    typer.echo(f"store: {store}")
+    typer.echo(f"drafts ({len(listing['drafts'])}):")
+    for n in listing["drafts"]:
+        typer.echo(f"  {n}")
+    typer.echo(f"certified ({len(listing['certified'])}):")
+    for n in listing["certified"]:
+        typer.echo(f"  {n}")
+
+
+@app.command()
+def approve(name: str = typer.Argument(..., help="Draft filename to certify.")) -> None:
+    """Promote a draft to certified. Refuses any [uncited] step."""
+    try:
+        target = approve_skill(name, skills_store())
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1)
+    typer.echo(f"certified -> {target}")

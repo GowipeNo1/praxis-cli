@@ -1,0 +1,135 @@
+"""Local-docs connector — ingest a repo's own markdown docs, fully offline.
+
+The partner path (ADR-0005): extract a team's conventions from its OWN repo
+(CONTRIBUTING, ADRs, README, docs/) with NO network and NO third-party LLM — his
+code never leaves his machine. Mirrors `github_threads.ingest` shape so the rest
+of the pipeline is unchanged:
+
+  ingest(repo_path, workspace, repo) -> (documents, chunks)
+
+One chunk per prose paragraph, tagged language="conversation" so the proven
+ConversationCompiler claims verbatim rule-spans from it. Each chunk carries a
+file+line permalink in metadata["url"] (`<relpath>#L<start>-L<end>`) — the local
+equivalent of a clickable citation, host-agnostic (works for GitLab/Bitbucket/
+plain-local repos alike). Faithfulness rides for free: the extractor only ever
+returns substrings of chunk.text, and evidence_url flows from metadata["url"].
+"""
+from __future__ import annotations
+
+import hashlib
+import uuid
+from pathlib import Path
+from typing import Iterator, List, Tuple
+
+from surfaces.cli.runtime.contracts.chunk_contract import ChunkContract
+from surfaces.cli.runtime.contracts.document_contract import DocumentContract
+
+LANGUAGE = "conversation"
+_NS = uuid.NAMESPACE_URL
+# Doc files whose prose is worth mining for conventions.
+_DOC_GLOBS = ("*.md", "*.markdown")
+# Directories that are never a team's own authored docs.
+_SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
+              "dist", "build", ".ruff_cache", "site-packages"}
+
+
+def _checksum(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _doc_id(workspace: str, repo: str, path: str) -> str:
+    return str(uuid.uuid5(_NS, f"{workspace}/{repo}/{path}"))
+
+
+def _chunk_id(workspace: str, repo: str, path: str, index: int) -> str:
+    return str(uuid.uuid5(_NS, f"{workspace}/{repo}/{path}/{index}"))
+
+
+def _iter_doc_files(root: Path) -> Iterator[Path]:
+    """Yield markdown files under root, deterministically, skipping vendor dirs."""
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        if any(part in _SKIP_DIRS for part in path.relative_to(root).parts):
+            continue
+        if path.suffix.lower() in {".md", ".markdown"}:
+            yield path
+
+
+def _paragraphs(text: str) -> Iterator[Tuple[int, str]]:
+    """Yield (1-based start_line, paragraph_text) for each blank-line-separated block."""
+    lines = text.splitlines()
+    start: int | None = None
+    buf: List[str] = []
+    for i, line in enumerate(lines, start=1):
+        if line.strip():
+            if start is None:
+                start = i
+            buf.append(line)
+        elif buf:
+            yield start, "\n".join(buf)
+            start, buf = None, []
+    if buf and start is not None:
+        yield start, "\n".join(buf)
+
+
+def file_to_chunks(path: Path, root: Path, workspace: str, repo: str) -> List[ChunkContract]:
+    relpath = path.relative_to(root).as_posix()
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    doc_id = _doc_id(workspace, repo, relpath)
+    chunks: List[ChunkContract] = []
+    for index, (start_line, block) in enumerate(_paragraphs(text)):
+        end_line = start_line + block.count("\n")
+        anchor = f"#L{start_line}" if end_line == start_line else f"#L{start_line}-L{end_line}"
+        chunks.append(ChunkContract(
+            id=_chunk_id(workspace, repo, relpath, index),
+            document_id=doc_id,
+            workspace=workspace,
+            repository=repo,
+            path=relpath,
+            language=LANGUAGE,
+            index=index,
+            start_line=start_line,
+            end_line=end_line,
+            checksum=_checksum(block),
+            text=block,
+            metadata={
+                "kind": "doc",
+                "url": f"{relpath}{anchor}",
+                "doc_path": relpath,
+            },
+        ))
+    return chunks
+
+
+def file_to_document(path: Path, root: Path, workspace: str, repo: str) -> DocumentContract:
+    relpath = path.relative_to(root).as_posix()
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    return DocumentContract(
+        id=_doc_id(workspace, repo, relpath),
+        workspace=workspace,
+        repository=repo,
+        path=relpath,
+        language=LANGUAGE,
+        mime_type="text/markdown",
+        parser="local_docs",
+        encoding="utf-8",
+        checksum=_checksum(text),
+        size=len(text.encode("utf-8")),
+        modified_at="",
+        text=text,
+        metadata={"kind": "doc", "url": relpath},
+    )
+
+
+def ingest(
+    repo_path: Path, workspace: str, repo: str
+) -> Tuple[List[DocumentContract], List[ChunkContract]]:
+    """Repo markdown docs -> (documents, chunks). Pure, offline, deterministic."""
+    root = Path(repo_path)
+    documents: List[DocumentContract] = []
+    chunks: List[ChunkContract] = []
+    for path in _iter_doc_files(root):
+        documents.append(file_to_document(path, root, workspace, repo))
+        chunks.extend(file_to_chunks(path, root, workspace, repo))
+    return documents, chunks

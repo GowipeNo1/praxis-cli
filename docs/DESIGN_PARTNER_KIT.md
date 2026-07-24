@@ -29,10 +29,15 @@ praxis skills           # list drafted skills, each cited to a real file+line
 praxis skills approve <skill>
 praxis build            # re-seal with the approved skills
 
-# 6. Wire it into your tools
-praxis connect          # Claude Code / Cursor / Codex / Gemini over MCP
+# 6. Publish to your team's cloud (the normal next step)
+#    Uploads the SEALED brain — certified skills + cited claims, NOT your source — to
+#    your gateway, so teammates serve the same certified skills over MCP.
+praxis push
 
-# 7. Prove it end-to-end
+# 7. Wire it into your tools
+praxis connect          # local stdio, or `connect --remote` to serve the pushed brain
+
+# 8. Prove it end-to-end
 #    Ask your AI a question the certified rule answers — the answer comes back
 #    cited to your source, and the skill-read counter fires.
 ```
@@ -77,9 +82,12 @@ not projected ones.
 
 ## Data & consent
 
-- Nothing is compiled to the cloud. `build` is local and deterministic; the cloud is
-  opt-in (`push`/`connect --remote`) and only ever receives the **sealed brain artifact**,
-  never raw source.
+- **Publishing is a deliberate step, and it's the normal one.** `build` is local and
+  deterministic — your **source never touches the cloud**. `praxis push` then publishes the
+  **sealed brain artifact** (certified skills + cited claims, not source) to your team
+  gateway; that is how the brain reaches the cloud and how teammates serve it. Local-only
+  stays possible — skip `push` and use local `connect` — but pushing is the expected path
+  for a team.
 - For a demo recording, you choose what to capture — offer to record against a stand-in
   repo and keep your real brain for private metrics.
 

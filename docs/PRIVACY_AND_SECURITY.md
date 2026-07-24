@@ -76,10 +76,14 @@ in the brain artifact.
 
 ## 5. The sealed-artifact guarantee
 
-When you do opt into the cloud, the gateway receives only the **sealed brain artifact**
-and serves it statelessly — it runs no inference and never receives a raw repo. The seal
-(a content hash over the artifact) is verified on load, so a served skill is provably the
-same one that was certified. The gateway is self-hostable for privacy-max deployments.
+`praxis push` publishes the **sealed brain artifact** to the gateway — the intended step
+for cloud serving and team sharing. The gateway serves it statelessly, runs no inference,
+and never receives a raw repo. The boundary is that your **source** never leaves your
+machine — not that the certified brain doesn't; publishing the brain is exactly how a team
+serves the same certified skills to everyone. The seal (a content hash over the artifact)
+is verified on load, so a served skill is provably the one that was certified. The gateway
+is self-hostable for privacy-max deployments (in which case the brain stays on your own
+infrastructure).
 
 ---
 

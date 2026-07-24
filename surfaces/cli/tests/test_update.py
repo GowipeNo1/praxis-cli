@@ -44,3 +44,14 @@ def test_update_service_notification():
             notice = service.get_update_notification()
             assert notice is None
 
+
+def test_update_command_displays_available_update():
+    # Regression: the command consumed the status generator with a `for` loop, which
+    # swallows StopIteration, so it always printed "up to date". It must surface a real
+    # "Update available" result.
+    with patch("surfaces.cli.services.update_service.current_version", return_value="0.1.0"), \
+         patch.object(UpdateService, "fetch_latest_version", return_value="9.9.9"):
+        result = runner.invoke(app, ["update"])
+    assert result.exit_code == 0
+    assert "Update available" in result.output and "9.9.9" in result.output
+

@@ -10,19 +10,19 @@ def update():
     console_ui.console.print("\n[bold]Checking for Updates[/bold]\n")
     
     service = UpdateService()
-    progress_generator = service.check_for_updates()
-    
+    gen = service.check_for_updates()
+    status = f"Praxis is up to date (Version {current_version()})"
+
     with console_ui.progress_bar() as progress:
         task = progress.add_task("[cyan]Connecting to registry...", total=100)
-        # Consume the generator to advance progress
-        try:
-            for val in progress_generator:
-                progress.update(task, completed=val)
-        except StopIteration as e:
-            # Reached final status return
-            status = e.value
-            console_ui.success(status)
-            return
-            
-    # For safety, print default update status if generator finishes normally
-    console_ui.success(f"Praxis is up to date (Version {current_version()})")
+        # Drive the generator with next() — a `for` loop swallows StopIteration, so its
+        # return value (the real "Update available"/"up to date" status) would be lost.
+        while True:
+            try:
+                progress.update(task, completed=next(gen))
+            except StopIteration as e:
+                if e.value:
+                    status = e.value
+                break
+
+    console_ui.success(status)

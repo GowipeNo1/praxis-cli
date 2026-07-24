@@ -138,6 +138,28 @@ def compile_repo_docs(repo_path, repo: str):
     return list(entities.values()), claims
 
 
+def compile_repo_code(repo_path, repo: str):
+    """Compile a repo's own source -> (entities, claims, relationships), offline.
+
+    The architecture path (ADR-0005): a team's real structure (imports/inherits/
+    calls/contains) from its OWN source with NO third-party LLM. Same shape as
+    compile_repo_docs — local_code.ingest feeds the ast SourceCompiler, so every
+    code claim is faithful (object ∈ chunk.text) and carries a file+line permalink."""
+    from surfaces.cli.runtime.compiler.providers.source_ast import SourceCompiler
+    from surfaces.cli.runtime.connector.connectors.local_code import ingest as ingest_code
+
+    _, chunks = ingest_code(repo_path, "ws", repo)
+    comp = SourceCompiler()
+    entities, claims, relationships = {}, [], []
+    for ch in chunks:
+        ents, cl, rels = comp.compile_chunk(ch, "ws")
+        for e in ents:
+            entities[e.id] = e
+        claims.extend(cl)
+        relationships.extend(rels)
+    return list(entities.values()), claims, relationships
+
+
 # ── CLI commands (thin wrappers over the pure core) ─────────────────────────────
 
 @app.command()

@@ -34,18 +34,19 @@ def push(
     console = container.context.console
     from surfaces.cli.services import cloud_client
 
-    base_url = remote or os.environ.get("PRAXIS_CLOUD_URL")
+    cfg = cloud_client.load_cloud_config()  # persisted by `praxis login --remote`
+    base_url = remote or os.environ.get("PRAXIS_CLOUD_URL") or cfg.get("url")
     if not base_url:
-        console.warning("No gateway URL. Pass --remote <url> or set PRAXIS_CLOUD_URL.")
+        console.warning("No gateway URL. Run `praxis login --remote <url>`, pass --remote <url>, or set PRAXIS_CLOUD_URL.")
         raise typer.Exit(1)
-    token = os.environ.get("PRAXIS_CLOUD_TOKEN")
+    token = os.environ.get("PRAXIS_CLOUD_TOKEN") or cfg.get("token")
 
     brain_dir = container.get_brain_dir()
     if not (brain_dir / "manifest.json").exists():
         console.warning("No brain artifact to push. Run `praxis build` first.")
         raise typer.Exit(1)
 
-    workspace_id = workspace or cloud_client.manifest_workspace_id(brain_dir)
+    workspace_id = workspace or cfg.get("workspace") or cloud_client.manifest_workspace_id(brain_dir)
     if not workspace_id:
         console.warning("Could not resolve a workspace id. Pass --workspace <id>.")
         raise typer.Exit(1)

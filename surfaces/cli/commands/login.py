@@ -19,6 +19,13 @@ def login(
     github: bool = typer.Option(
         True, "--github", help="Link your GitHub account via the Praxis GitHub App (Device Flow)"
     ),
+    remote: Optional[str] = typer.Option(
+        None, "--remote", help="Log in to a Praxis cloud gateway (ADR-0007): GitHub device flow "
+                               "-> session token -> provisioned workspace, persisted to ~/.praxis/cloud.json.",
+    ),
+    workspace: Optional[str] = typer.Option(
+        None, "--workspace", "-w", help="Workspace name to provision with --remote (default: personal).",
+    ),
     brain_access: bool = typer.Option(
         False, "--brain-access",
         help="[Deprecated] Brain push/pull access is now included in `praxis login` automatically.",
@@ -34,6 +41,12 @@ def login(
     Example:
       praxis login
     """
+    if remote:
+        # Cloud gateway login (ADR-0007) — a self-contained device-flow handshake
+        # that persists a session, independent of the local-identity path below.
+        _gateway_login(remote, workspace)
+        return
+
     container = ctx.obj
     data_dir = getattr(container.context, "workspace_dir", None)
     if data_dir is None:
@@ -62,6 +75,59 @@ def login(
 
     # Run GitHub Login & Identity Creation
     _run_github_login_and_create_identity(svc, data_dir)
+
+
+def _gateway_login(remote_url: str, workspace_name: Optional[str]) -> None:
+    """GitHub device flow -> gateway /auth/github (session token) -> /workspace
+    (provision) -> persist to ~/.praxis/cloud.json. After this, push/pull/connect
+    reach the gateway without re-entering a token (ADR-0007)."""
+    from surfaces.cli.services.github_auth import GitHubDeviceFlow
+    from surfaces.cli.services import cloud_client
+    from surfaces.cli.core.errors import IdentityError
+
+    # Least privilege: the gateway only calls GET /user, so read:user is enough.
+    flow = GitHubDeviceFlow(scope="read:user")
+    typer.echo("")
+    typer.echo(f"Logging in to the Praxis gateway ({remote_url}) via GitHub (device flow)...")
+    try:
+        info = flow.start()
+    except IdentityError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    typer.echo("")
+    typer.echo(f"  Open   : {info['verification_uri']}")
+    typer.echo(f"  Code   : {info['user_code']}")
+    typer.echo("")
+    typer.echo("  Waiting for authorization...")
+    try:
+        token = flow.poll(
+            info["device_code"], int(info.get("interval", 5)), int(info.get("expires_in", 900)),
+        )
+    except IdentityError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1)
+
+    try:
+        session = cloud_client.authenticate(remote_url, token)
+        workspace_id = cloud_client.provision_workspace(
+            remote_url, session["session_token"], workspace_name,
+        )
+    except cloud_client.CloudError as exc:
+        typer.echo(f"Error: gateway rejected login ({exc})", err=True)
+        raise typer.Exit(1)
+
+    cloud_client.save_cloud_config({
+        "url": remote_url,
+        "token": session["session_token"],
+        "workspace": workspace_id,
+    })
+
+    typer.echo("")
+    typer.echo(f"✓ Logged in as @{session['login']} → workspace {workspace_id}")
+    typer.echo(f"  Gateway: {remote_url}")
+    typer.echo("  push / pull / connect now reach the gateway without re-entering a token.")
+    typer.echo("")
 
 
 def _run_github_login_and_create_identity(svc, data_dir) -> None:

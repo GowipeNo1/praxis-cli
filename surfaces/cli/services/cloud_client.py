@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import tarfile
 import urllib.error
@@ -24,6 +25,7 @@ from surfaces.cli.runtime.brain.artifact import (
     MANIFEST_FILE,
 )
 from surfaces.cli.core.errors import BrainError
+from surfaces.cli.core.paths import get_praxis_dir
 
 
 class CloudError(Exception):
@@ -83,6 +85,55 @@ def _request(method: str, url: str, token: Optional[str], *,
             return resp.read()
     except urllib.error.HTTPError as exc:
         raise CloudError(exc.code, exc.read().decode("utf-8", "replace")) from None
+
+
+# ── identity: GitHub token -> praxis session token (ADR-0007) ────────────────────
+
+def authenticate(base_url: str, github_token: str) -> Dict:
+    """Exchange a GitHub user token for a praxis session token via the gateway.
+    Returns {session_token, login, github_id}. The GitHub token is not stored."""
+    raw = _request("POST", f"{base_url}/auth/github", None,
+                   body=json.dumps({"github_token": github_token}).encode("utf-8"),
+                   content_type="application/json")
+    return json.loads(raw)
+
+
+def provision_workspace(base_url: str, session_token: str, name: Optional[str] = None) -> str:
+    """Provision (or return the existing) workspace under the caller's own login.
+    Idempotent; the only place a workspace is created. Returns the workspace_id."""
+    raw = _request("POST", f"{base_url}/workspace", session_token,
+                   body=json.dumps({"name": name}).encode("utf-8"),
+                   content_type="application/json")
+    return json.loads(raw)["workspace_id"]
+
+
+# ── persisted cloud session (~/.praxis/cloud.json, 0600) ─────────────────────────
+# So `push`/`pull`/`connect` work after `praxis login` without re-typing a token.
+# Env (PRAXIS_CLOUD_URL / PRAXIS_CLOUD_TOKEN) still wins; this is the fallback.
+
+def cloud_config_path() -> Path:
+    override = os.environ.get("PRAXIS_CLOUD_CONFIG")
+    return Path(override) if override else get_praxis_dir() / "cloud.json"
+
+
+def save_cloud_config(cfg: Dict) -> None:
+    path = cloud_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    try:  # bearer session token — owner-only on POSIX (no-op on Windows ACLs)
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def load_cloud_config() -> Dict:
+    path = cloud_config_path()
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
 
 
 # ── operations ─────────────────────────────────────────────────────────────────

@@ -38,11 +38,15 @@ def connect(
     import os
 
     from surfaces.cli.services.connect_service import ConnectService
+    from surfaces.cli.services import cloud_client
     from surfaces.cli.core.errors import ConnectError
 
     svc = ConnectService()
-    token = os.environ.get("PRAXIS_CLOUD_TOKEN") if remote else None
-    workspace_id = (workspace or os.environ.get("PRAXIS_CLOUD_WORKSPACE")) if remote else None
+    # A persisted `praxis login --remote` session makes the gateway the default.
+    cfg = cloud_client.load_cloud_config()
+    remote = remote or cfg.get("url")
+    token = (os.environ.get("PRAXIS_CLOUD_TOKEN") or cfg.get("token")) if remote else None
+    workspace_id = (workspace or os.environ.get("PRAXIS_CLOUD_WORKSPACE") or cfg.get("workspace")) if remote else None
     conn = lambda tid: svc.connect(tid, remote=remote, token=token, workspace_id=workspace_id)
 
     try:

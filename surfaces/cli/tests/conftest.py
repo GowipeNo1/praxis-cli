@@ -18,3 +18,11 @@ def _isolate_project_local_config():
     if stray.exists():
         shutil.rmtree(stray, ignore_errors=True)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cloud_config(tmp_path, monkeypatch):
+    """Point the persisted cloud session (~/.praxis/cloud.json) at a per-test tmp
+    path so no test reads or writes the developer's real logged-in session."""
+    monkeypatch.setenv("PRAXIS_CLOUD_CONFIG", str(tmp_path / "cloud.json"))
+    yield

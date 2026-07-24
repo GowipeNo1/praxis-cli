@@ -33,13 +33,14 @@ def pull(
     from surfaces.cli.services import cloud_client
     from surfaces.cli.core.errors import BrainError
 
-    base_url = remote or os.environ.get("PRAXIS_CLOUD_URL")
+    cfg = cloud_client.load_cloud_config()  # persisted by `praxis login --remote`
+    base_url = remote or os.environ.get("PRAXIS_CLOUD_URL") or cfg.get("url")
     if not base_url:
-        console.warning("No gateway URL. Pass --remote <url> or set PRAXIS_CLOUD_URL.")
+        console.warning("No gateway URL. Run `praxis login --remote <url>`, pass --remote <url>, or set PRAXIS_CLOUD_URL.")
         raise typer.Exit(1)
-    token = os.environ.get("PRAXIS_CLOUD_TOKEN")
+    token = os.environ.get("PRAXIS_CLOUD_TOKEN") or cfg.get("token")
 
-    workspace_id = workspace
+    workspace_id = workspace or cfg.get("workspace")
     if not workspace_id:
         from surfaces.cli.core.workspace import WorkspaceRepository
         from surfaces.cli.services.workspace_service import WorkspaceService

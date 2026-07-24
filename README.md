@@ -6,7 +6,7 @@
 > **Praxis compiles organizational intelligence.**  
 
 ```bash
-pip install --force-reinstall --extra-index-url https://raw.githubusercontent.com/GowipeNo1/praxis-cli/main/dist/simple/ praxis → praxis login → praxis init → praxis build → praxis connect
+pip install --force-reinstall --extra-index-url https://raw.githubusercontent.com/GowipeNo1/praxis-cli/main/dist/simple/ praxis-cli → praxis login → praxis init → praxis build → praxis connect
                                                                             ↓
                                                             Your AI now understands your company
 ```
@@ -19,7 +19,7 @@ Praxis compiles your repositories, architecture decision records (ADRs), ownersh
 
 ```bash
 # 1. Install Praxis CLI (Private Partner Release)
-pip install --force-reinstall --extra-index-url https://raw.githubusercontent.com/GowipeNo1/praxis-cli/main/dist/simple/ praxis
+pip install --force-reinstall --extra-index-url https://raw.githubusercontent.com/GowipeNo1/praxis-cli/main/dist/simple/ praxis-cli
 
 # 2. Establish device identity (15 seconds, offline)
 praxis login

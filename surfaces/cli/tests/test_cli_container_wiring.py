@@ -36,3 +36,13 @@ def test_root_callback_sets_ctx_obj():
     ctx = FakeCtx()
     main_callback(ctx)  # type: ignore[arg-type]
     assert ctx.obj is container
+
+
+def test_export_service_writes_where_brain_dir_reads(monkeypatch, tmp_path):
+    """The brain-export writer and every reader (status/inspect/push/pull) must use
+    the SAME dir. Previously the writer used a per-workspace path the readers never
+    looked at, so a build then a push silently disagreed."""
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    from surfaces.cli.app import container
+
+    assert container.get_brain_export_service()._brain_dir == container.get_brain_dir()

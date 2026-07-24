@@ -147,7 +147,12 @@ class Container:
 
         workspaces_root = self.context.workspace_dir.parent / "workspaces"
         repo_dir = workspaces_root / active.lower() / "repositories"
-        brain_dir = workspaces_root / active.lower() / "brain"
+        # Write the brain where the reader looks (get_brain_dir: PRAXIS_BRAIN_DIR
+        # else ~/.praxis/brain). Previously this exported to a per-workspace path
+        # (workspaces/<active>/brain) that status/inspect/push/pull never read —
+        # a build then a push/status silently disagreed unless PRAXIS_BRAIN_DIR
+        # happened to be set. One brain dir, writer and reader in sync.
+        brain_dir = self.get_brain_dir()
         repo_repository = RepositoryRepository(repo_dir)
         compiler_service = self.get_compiler_service()
         history_service = self.get_history_service()

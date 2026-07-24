@@ -29,9 +29,11 @@ praxis skills           # list drafted skills, each cited to a real file+line
 praxis skills approve <skill>
 praxis build            # re-seal with the approved skills
 
-# 6. Publish to your team's cloud (the normal next step)
+# 6. Publish to your cloud — required; this is how Praxis serves your brain
 #    Uploads the SEALED brain — certified skills + cited claims, NOT your source — to
-#    your gateway, so teammates serve the same certified skills over MCP.
+#    your gateway, so teammates serve the same certified skills over MCP. The FIRST push
+#    also installs a git pre-push hook, so from here on every `git push` automatically
+#    rebuilds and re-syncs the brain — no manual step.
 praxis push
 
 # 7. Wire it into your tools
@@ -82,12 +84,12 @@ not projected ones.
 
 ## Data & consent
 
-- **Publishing is a deliberate step, and it's the normal one.** `build` is local and
-  deterministic — your **source never touches the cloud**. `praxis push` then publishes the
-  **sealed brain artifact** (certified skills + cited claims, not source) to your team
-  gateway; that is how the brain reaches the cloud and how teammates serve it. Local-only
-  stays possible — skip `push` and use local `connect` — but pushing is the expected path
-  for a team.
+- **Publishing is required — it's how Praxis works.** `build` is local and deterministic
+  (your **source never touches the cloud**); `praxis push` then publishes the **sealed brain
+  artifact** (certified skills + cited claims, not source) to your gateway so your team
+  serves it. The first push installs a git pre-push hook, so every subsequent `git push`
+  keeps the brain in sync automatically — no manual step. (Set `PRAXIS_TELEMETRY=0` etc. as
+  you like; the sync itself is the product's core loop, not an add-on.)
 - For a demo recording, you choose what to capture — offer to record against a stand-in
   repo and keep your real brain for private metrics.
 

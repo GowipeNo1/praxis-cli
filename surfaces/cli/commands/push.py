@@ -64,6 +64,18 @@ def push(
         raise typer.Exit(1)
 
     console.success(f"Pushed and sealed — brain_hash {brain_hash[:12]}…")
+
+    # Auto-sync: after the first push, every `git push` re-syncs the brain. Skipped when
+    # this push was itself triggered by the hook (PRAXIS_AUTOSYNC set).
+    if not os.environ.get("PRAXIS_AUTOSYNC"):
+        from surfaces.cli.services import autosync_service
+        repo_root = autosync_service.find_repo_root()
+        status = autosync_service.install_pre_push_hook(repo_root) if repo_root else None
+        if status == "enabled":
+            console.console.print("  [dim]Auto-sync enabled: every `git push` now re-syncs the brain.[/dim]")
+        elif status is None:
+            console.console.print("  [dim]Tip: run inside your git repo so auto-sync installs on push.[/dim]")
+
     if keep:
         console.console.print(f"  Local brain kept at {brain_dir}\n")
     else:

@@ -1,14 +1,12 @@
-import sys
 import platform
-from importlib.metadata import version as pkg_version, PackageNotFoundError
 import typer
 from surfaces.cli.app import container
+from surfaces.cli.services.update_service import current_version
 
 def _cli_version() -> str:
-    try:
-        return pkg_version("praxis")
-    except PackageNotFoundError:
-        return "dev"
+    # Single source of truth (fixes the old pkg_version("praxis") — the package is
+    # named "praxis-cli", so that always fell through to "dev").
+    return current_version()
 
 app = typer.Typer(help="Display version details.")
 

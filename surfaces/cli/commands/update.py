@@ -1,6 +1,6 @@
 import typer
 from surfaces.cli.core.console import console_ui
-from surfaces.cli.services.update_service import UpdateService
+from surfaces.cli.services.update_service import UpdateService, current_version
 
 app = typer.Typer(help="Update Praxis CLI.")
 
@@ -25,4 +25,4 @@ def update():
             return
             
     # For safety, print default update status if generator finishes normally
-    console_ui.success("Praxis is up to date (Version 1.9.0)")
+    console_ui.success(f"Praxis is up to date (Version {current_version()})")

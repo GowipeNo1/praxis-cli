@@ -1,10 +1,19 @@
 import json
 import time
 import urllib.request
+from importlib.metadata import version as pkg_version, PackageNotFoundError
 from typing import Generator, Optional, Tuple
 
-CURRENT_VERSION = "1.9.0"
 GITHUB_RELEASES_URL = "https://api.github.com/repos/GowipeNo1/praxis-cli/releases/latest"
+
+
+def current_version() -> str:
+    """The installed praxis-cli version — single source of truth (pyproject/wheel
+    metadata), not a hardcoded constant. Returns 'dev' from a source checkout."""
+    try:
+        return pkg_version("praxis-cli")
+    except PackageNotFoundError:
+        return "dev"
 
 
 def parse_version(ver_str: str) -> Tuple[int, ...]:
@@ -45,24 +54,25 @@ class UpdateService:
         yield 90
         time.sleep(0.005)
 
+        cur = current_version()
         if release_info and "tag_name" in release_info:
             latest_tag = release_info["tag_name"]
-            if parse_version(latest_tag) > parse_version(CURRENT_VERSION):
+            if parse_version(latest_tag) > parse_version(cur):
                 yield 100
                 return (
-                    f"Update available! Current: v{CURRENT_VERSION} → Latest: {latest_tag}\n"
-                    f"Run 'pip install --upgrade praxis' or 'git pull' to upgrade."
+                    f"Update available! Current: v{cur} → Latest: {latest_tag}\n"
+                    f"Re-run your praxis-cli install command with 'pip install --upgrade' to update."
                 )
 
         yield 100
-        return f"Praxis is up to date (Version {CURRENT_VERSION})"
+        return f"Praxis is up to date (Version {cur})"
 
     def get_update_notification(self) -> Optional[str]:
         """Quick silent check for update notification banner."""
         release_info = self.fetch_latest_release()
         if release_info and "tag_name" in release_info:
             latest_tag = release_info["tag_name"]
-            if parse_version(latest_tag) > parse_version(CURRENT_VERSION):
+            if parse_version(latest_tag) > parse_version(current_version()):
                 return f"💡 A new version of Praxis CLI is available ({latest_tag})! Run 'praxis update' to upgrade."
         return None
 

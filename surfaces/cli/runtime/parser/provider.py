@@ -2,6 +2,7 @@
 Shared parser utilities: encoding detection, file reading, text normalization,
 MIME type mapping, and deterministic document ID generation.
 """
+import codecs
 import uuid
 from pathlib import Path
 from typing import Tuple
@@ -56,9 +57,10 @@ def detect_encoding(path: Path) -> str:
         return "utf-8-sig"
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return "utf-16"
-    # Try strict UTF-8
+    # Try UTF-8 with an incremental decoder so a multibyte character split across the
+    # 4096-byte sample boundary (a truncated trailing sequence) isn't misread as latin-1.
     try:
-        raw.decode("utf-8")
+        codecs.getincrementaldecoder("utf-8")().decode(raw)  # final=False: tolerates a partial tail
         return "utf-8"
     except UnicodeDecodeError:
         return "latin-1"

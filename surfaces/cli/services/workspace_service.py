@@ -1,6 +1,6 @@
 import datetime
 import re
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from surfaces.cli.core.interfaces import ConfigurationProvider
 from surfaces.cli.core.workspace import WorkspaceRepository
 from surfaces.cli.contracts.workspace_contract import WorkspaceContract
@@ -49,7 +49,7 @@ class WorkspaceService:
                 identity_svc = IdentityService(self._workspace_repo._base_dir)
                 if identity_svc.exists():
                     identity = identity_svc.load()
-                    org = identity.organization or ("praxis-ai" if scope == "org" else identity.user_id)
+                    org = identity.organization or ("praxis-ai" if scope == "org" else (identity.cloud_user_id or "personal"))
                 else:
                     org = "praxis-ai" if scope == "org" else "personal"
             except Exception:
@@ -91,12 +91,11 @@ class WorkspaceService:
             if local_config.exists():
                 text = local_config.read_text(encoding="utf-8")
                 for line in text.splitlines():
-                    if line.strip().startswith("workspace"):
-                        parts = line.split("=", 1)
-                        if len(parts) == 2:
-                            val = parts[1].strip().strip('"\'')
-                            if val:
-                                return val.lower()
+                    key, sep, val = line.partition("=")
+                    if sep and key.strip() == "workspace":  # exact key, not "workspace_locked"
+                        val = val.strip().strip('"\'')
+                        if val:
+                            return val.lower()
         except Exception:
             pass
 
@@ -116,8 +115,11 @@ class WorkspaceService:
             if local_config.exists():
                 text = local_config.read_text(encoding="utf-8")
                 for line in text.splitlines():
-                    if line.strip().startswith("workspace"):
-                        return True
+                    key, sep, val = line.partition("=")
+                    # Only an explicit `workspace_locked` key locks — NOT the always-present
+                    # `workspace = "..."` active-workspace pointer that init writes.
+                    if sep and key.strip() == "workspace_locked":
+                        return val.strip().strip('"\'').lower() in ("true", "1", "yes")
         except Exception:
             pass
 

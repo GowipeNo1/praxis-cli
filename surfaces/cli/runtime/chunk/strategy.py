@@ -25,5 +25,8 @@ def line_range_of(full_text: str, start_char: int, end_char: int) -> tuple[int, 
     before_start = full_text[:start_char]
     chunk_portion = full_text[start_char:end_char]
     start_line = before_start.count("\n") + 1
-    end_line = start_line + chunk_portion.count("\n")
+    # rstrip trailing newlines: a slice ending at column 0 of the next declaration carries
+    # the previous line's terminator, which would inflate end_line by one. Line ranges are
+    # inclusive (end_line = last line that actually contains content).
+    end_line = start_line + chunk_portion.rstrip("\n").count("\n")
     return start_line, end_line

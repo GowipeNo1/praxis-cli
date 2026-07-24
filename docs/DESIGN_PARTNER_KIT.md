@@ -1,0 +1,92 @@
+# Design Partner Onboarding Kit
+
+A 30-minute, self-guided path from install to your AI agent executing a rule **you**
+certified, citing **your** source. praxis-cli is in private beta — this assumes you have
+an approved invite.
+
+Your code never leaves your machine during any of this (`praxis build` is deterministic
+and offline — see [Privacy & Security](PRIVACY_AND_SECURITY.md)).
+
+---
+
+## The 30-minute flow
+
+```bash
+# 1. Install (≈2 min) — private index, needs your invite
+pip install --extra-index-url https://eldrion.in/dist/simple/ praxis-cli
+
+# 2. Identity (≈15 s, offline device auth)
+praxis login
+
+# 3. Set up the workspace in your repo
+cd <your-repo> && praxis init
+
+# 4. Compile your Company Brain (deterministic, local, no LLM)
+praxis build            # or: praxis build --docs   to compile ADRs / docs
+
+# 5. Review & certify — YOU are the named approver
+praxis skills           # list drafted skills, each cited to a real file+line
+praxis skills approve <skill>
+praxis build            # re-seal with the approved skills
+
+# 6. Wire it into your tools
+praxis connect          # Claude Code / Cursor / Codex / Gemini over MCP
+
+# 7. Prove it end-to-end
+#    Ask your AI a question the certified rule answers — the answer comes back
+#    cited to your source, and the skill-read counter fires.
+```
+
+If a step fails, `praxis doctor` runs deterministic health checks and points at the fix.
+
+---
+
+## Five things worth evaluating
+
+These are suggested lenses for judging whether Praxis earns a place in your stack — not a
+scored rubric:
+
+1. **Fidelity** — pick a real rule your team follows. Does the certified skill state it
+   correctly, and is every claim cited to an actual file/line permalink you can open?
+2. **Certification** — did *you* approve it (not the tool)? Is the accountability trail
+   — who certified what, and from which evidence — clear?
+3. **Coverage** — of your top pain points (onboarding questions, tribal knowledge,
+   "why is it done this way"), how many does a compiled brain actually answer?
+4. **Token/context delta** — on one real task, run your agent with and without the brain
+   connected. Compare the IDE-reported token usage (see below).
+5. **Fit** — does it slot into your existing IDE/agent workflow via `connect`, or does it
+   demand you change how you work?
+
+---
+
+## What to measure
+
+Three real signals, all producible in one session:
+
+- **TTFCS** — time to first certified skill (cold `praxis build` → first approved,
+  cited skill). Printed by `build`.
+- **Token / context delta** — the same real task in your IDE, with vs without the brain
+  connected. Record the IDE-reported token counts and publish whatever they say.
+- **Executions/week** — the skill-read counter increments each time your agent pulls a
+  certified skill over MCP (recorded locally).
+
+Report the numbers you actually see. Praxis's value stands or falls on real measurements,
+not projected ones.
+
+---
+
+## Data & consent
+
+- Nothing is compiled to the cloud. `build` is local and deterministic; the cloud is
+  opt-in (`push`/`connect --remote`) and only ever receives the **sealed brain artifact**,
+  never raw source.
+- For a demo recording, you choose what to capture — offer to record against a stand-in
+  repo and keep your real brain for private metrics.
+
+---
+
+## Support
+
+Use the contact on your invite for direct founder support — questions, a walkthrough, or
+scoping a pilot. Bring the numbers from "What to measure"; that's the most useful feedback
+we can act on.

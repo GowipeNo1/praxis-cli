@@ -64,13 +64,17 @@ def doctor(
 
     if fix:
         applied = run_autofix(context, results)
+        typer.echo("")
         if applied:
-            typer.echo("")
             typer.echo("Automated Repairs Applied:")
             for fix_msg in applied:
                 typer.echo(f"  ✓ Auto-fix: {fix_msg}")
             # Re-run checks to verify state after fix
             results = run_checks(context, check_names)
+        else:
+            # Silence here read as "--fix did nothing"; the remaining items are ones
+            # only a human can resolve, so say that and show each one's guidance below.
+            typer.echo("No automated repair available for the remaining items.")
 
     typer.echo("")
     typer.echo("Running Praxis diagnostics...")
@@ -81,17 +85,23 @@ def doctor(
     for result in results:
         prefix = f"  [{result.icon}] {result.name}"
         typer.echo(f"{prefix}: {result.message}")
+        # Surface the per-check remediation — the flag promised a repair, so a check it
+        # can't auto-repair must at least say how to fix it by hand.
+        if result.status in (CheckStatus.FAIL, CheckStatus.WARN) and getattr(result, "fix", None):
+            typer.echo(f"        → {result.fix}")
         if result.status == CheckStatus.FAIL:
             failures += 1
         elif result.status == CheckStatus.WARN:
             warnings_count += 1
 
+    # Don't tell people to run the flag they just ran — that was a loop.
+    hint = "" if fix else " Run `praxis doctor --fix` for auto-repair."
     typer.echo("")
     if failures:
-        typer.echo(f"  {failures} failure(s). Run `praxis doctor --fix` for auto-repair.")
+        typer.echo(f"  {failures} failure(s).{hint}")
         raise typer.Exit(1)
     elif warnings_count:
-        typer.echo(f"  {warnings_count} warning(s). Run `praxis doctor --fix` for auto-repair.")
+        typer.echo(f"  {warnings_count} warning(s).{hint}")
     else:
         typer.echo("  All checks passed ✓")
     typer.echo("")

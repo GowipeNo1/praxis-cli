@@ -40,3 +40,24 @@ def test_skills_list_subcommand_still_works(tmp_path, monkeypatch):
     result = runner.invoke(app, ["skills", "list"])
     assert result.exit_code == 0
     assert "drafts" in result.output
+
+
+def test_flag_after_positional_argument_is_accepted():
+    """Regression: `praxis ask "q" --live` failed with "Missing argument 'question'".
+
+    Commands mount as Typer groups, and Click groups stop parsing at the first
+    non-option, so a flag written AFTER the question was never seen — while the
+    same flag BEFORE it worked. Users write it after. Groups that really have
+    subcommands must keep the default, or they swallow the subcommand's flags
+    (`config set-app --app-id …`), so both directions are pinned here.
+    """
+    from surfaces.cli.app import app as root_app
+
+    # Callback-only command: flag after the positional argument must parse.
+    result = runner.invoke(root_app, ["explain", "anything", "--help"])
+    assert "Missing argument" not in result.output
+
+    # Real group: the subcommand's own flags must still reach the subcommand.
+    result = runner.invoke(root_app, ["config", "set-app", "--help"])
+    assert result.exit_code == 0, result.output
+    assert "No such option" not in result.output

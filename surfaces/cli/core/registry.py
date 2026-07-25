@@ -46,6 +46,20 @@ def load_commands(app: typer.Typer):
             
             # 1. Check if module exports a typer.Typer app
             if hasattr(module, "app") and isinstance(module.app, typer.Typer):
+                # Commands are mounted as Typer *groups*, and Click groups stop parsing
+                # at the first non-option — so `praxis ask "q" --live` lost the question
+                # ("Missing argument") while `--live "q"` worked. Users put the flag
+                # after the argument, so allow interspersed args.
+                #
+                # ONLY for callback-only commands (ask, explain, graph…). A group that
+                # really has subcommands must keep the default: with interspersed args it
+                # would consume the SUBcommand's flags as its own (`config set-app
+                # --app-id …` → usage error).
+                if not module.app.registered_commands and not module.app.registered_groups:
+                    module.app.info.context_settings = {
+                        **(module.app.info.context_settings or {}),
+                        "allow_interspersed_args": True,
+                    }
                 # Add as a subgroup
                 app.add_typer(module.app, name=module_name)
             # 2. Check if module exports a function matching the name

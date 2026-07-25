@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime
 import os
+from dataclasses import replace
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -218,7 +219,19 @@ def compile_repo_code(repo_path, repo: str):
             entities[e.id] = e
         claims.extend(cl)
         relationships.extend(rels)
-    return list(entities.values()), claims, relationships
+    # Resolve inherits edges whose target is a bare base-class NAME (source_ast can't
+    # see across chunks) to the base class's entity id, so `graph` collects them as
+    # inbound edges instead of printing "(no relationships)" (S-R5 finding 29). A base
+    # defined outside this repo (stdlib, imported) stays a name — the honest ceiling.
+    name_to_id = {e.name: e.id for e in entities.values() if e.kind == "Class"}
+    resolved, seen = [], set()
+    for r in relationships:
+        target = name_to_id.get(r.target, r.target) if r.type == "inherits" else r.target
+        r = r if target == r.target else replace(r, target=target)
+        if r.id not in seen:
+            seen.add(r.id)
+            resolved.append(r)
+    return list(entities.values()), claims, resolved
 
 
 def compile_registered_repos(repo_service):

@@ -17,6 +17,7 @@ returns substrings of chunk.text, and evidence_url flows from metadata["url"].
 from __future__ import annotations
 
 import hashlib
+import re
 import uuid
 from pathlib import Path
 from typing import Iterator, List, Tuple
@@ -58,8 +59,34 @@ def _iter_doc_files(root: Path) -> Iterator[Path]:
             yield path
 
 
-def _paragraphs(text: str) -> Iterator[Tuple[int, str]]:
-    """Yield (1-based start_line, paragraph_text) for each blank-line-separated block."""
+# A line that begins a new logical unit inside a paragraph: a list item
+# (-, *, + or "1.") or a blockquote/heading. Everything else is a hard-wrap
+# continuation of the line above and is joined back with a space.
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|>|#)")
+
+
+def _unwrap(block_lines: List[str]) -> str:
+    """Join hard-wrapped continuation lines with a space, but keep list items
+    (and quotes/headings) on their own lines. So a sentence wrapped across two
+    source lines becomes one span, while a bulleted rule stays one rule per line
+    — the source of the "truncated fragment" bug (S-R5)."""
+    out: List[str] = []
+    for line in block_lines:
+        s = line.strip()
+        if not out or _LIST_ITEM.match(line):
+            out.append(s)
+        else:
+            out[-1] = f"{out[-1]} {s}"
+    return "\n".join(out)
+
+
+def _paragraphs(text: str) -> Iterator[Tuple[int, int, str]]:
+    """Yield (1-based start_line, end_line, unwrapped_text) per blank-line block.
+
+    start/end are the ORIGINAL source line numbers (so the permalink still
+    resolves to the quoted words); the text has intra-paragraph hard wraps
+    unwrapped so the extractor sentence-splits whole sentences, not wrap
+    fragments."""
     lines = text.splitlines()
     start: int | None = None
     buf: List[str] = []
@@ -69,10 +96,10 @@ def _paragraphs(text: str) -> Iterator[Tuple[int, str]]:
                 start = i
             buf.append(line)
         elif buf:
-            yield start, "\n".join(buf)
+            yield start, start + len(buf) - 1, _unwrap(buf)
             start, buf = None, []
     if buf and start is not None:
-        yield start, "\n".join(buf)
+        yield start, start + len(buf) - 1, _unwrap(buf)
 
 
 def file_to_chunks(path: Path, root: Path, workspace: str, repo: str) -> List[ChunkContract]:
@@ -80,8 +107,7 @@ def file_to_chunks(path: Path, root: Path, workspace: str, repo: str) -> List[Ch
     text = path.read_text(encoding="utf-8", errors="ignore")
     doc_id = _doc_id(workspace, repo, relpath)
     chunks: List[ChunkContract] = []
-    for index, (start_line, block) in enumerate(_paragraphs(text)):
-        end_line = start_line + block.count("\n")
+    for index, (start_line, end_line, block) in enumerate(_paragraphs(text)):
         anchor = f"#L{start_line}" if end_line == start_line else f"#L{start_line}-L{end_line}"
         chunks.append(ChunkContract(
             id=_chunk_id(workspace, repo, relpath, index),

@@ -203,6 +203,12 @@ _SUBJECT = re.compile(
 
 _SENT_SPLIT = re.compile(r"(?<=[.!])\s+")
 
+# Leading list marker on a bulleted/numbered rule ("- Never …", "1. Always …").
+# Stripped before scoring so the emitted span is the rule itself (still a verbatim
+# substring of the chunk) and skill_distiller's "- {object}" doesn't double the
+# bullet (S-R5). Kept narrow so prose starting with a hyphen is untouched.
+_LEADING_MARKER = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)")
+
 _LLM_BACKUP = os.environ.get("PRAXIS_LLM_BACKUP") == "1"
 _LLM_JUDGE = os.environ.get("PRAXIS_LLM_JUDGE") == "1"
 
@@ -267,6 +273,7 @@ def _extract_spans(text: str) -> List[str]:
             continue  # quotes, code fences, headings, tables — not decisions
         if line.startswith("    "):
             continue  # indented code block
+        stripped = _LEADING_MARKER.sub("", stripped)  # bullet is not part of the rule
         for sent in _SENT_SPLIT.split(stripped):
             sent = sent.strip()
             if not (MIN_LEN <= len(sent) <= MAX_LEN):
@@ -324,7 +331,9 @@ class ConversationCompiler:
         ev_id = make_evidence_id(ev)
 
         meta = chunk.metadata
-        subject = (meta.get("thread_title") or chunk.repository).strip()
+        # doc_path (local_docs) names the entity after its file, not the repo slug,
+        # so a docs-only brain has distinct, topic-matchable entities (S-R5 finding 9).
+        subject = (meta.get("thread_title") or meta.get("doc_path") or chunk.repository).strip()
         url = meta.get("url", "")
         author = meta.get("author", "")
 

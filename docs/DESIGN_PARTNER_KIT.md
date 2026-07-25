@@ -2,7 +2,7 @@
 
 A 30-minute, self-guided path from install to your AI agent executing a rule **you**
 certified, citing **your** source. praxis-cli is in private beta — this assumes you have
-an approved invite.
+an approved invite. Product page: [eldrion.in/cli-studio](https://eldrion.in/cli-studio).
 
 Your code never leaves your machine during any of this (`praxis build` is deterministic
 and offline — see [Privacy & Security](PRIVACY_AND_SECURITY.md)).
@@ -15,7 +15,7 @@ and offline — see [Privacy & Security](PRIVACY_AND_SECURITY.md)).
 # 1. Install (≈2 min) — private index, needs your invite
 pip install --extra-index-url https://eldrion.in/dist/simple/ praxis-cli
 
-# 2. Identity (≈15 s, offline device auth)
+# 2. Identity (GitHub Device Flow — opens github.com to authorize this device)
 praxis login
 
 # 3. Set up the workspace in your repo

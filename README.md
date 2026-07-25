@@ -105,6 +105,16 @@ praxis doctor --fix
 
 ---
 
+## 🔗 Links
+
+- **Product page** — [eldrion.in/cli-studio](https://eldrion.in/cli-studio)
+- **Eldrion** — [eldrion.in](https://eldrion.in)
+- **Design-partner handoff** — [docs/PARTNER_HANDOFF.md](docs/PARTNER_HANDOFF.md)
+- **Onboarding kit** — [docs/DESIGN_PARTNER_KIT.md](docs/DESIGN_PARTNER_KIT.md)
+- **Privacy & security** — [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md)
+
+---
+
 ## 🔒 License
 
 Proprietary Software. All Rights Reserved © Praxis Intelligence Inc.

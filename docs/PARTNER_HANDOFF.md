@@ -48,7 +48,6 @@ claims, not source) to your gateway so your team serves the same skills. Full de
 |---|---|
 | [DESIGN_PARTNER_KIT.md](DESIGN_PARTNER_KIT.md) | The 30-minute install→certify→prove flow |
 | [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md) | What is / isn't sent, and the seal |
-| [ENTERPRISE_DISTRIBUTION.md](ENTERPRISE_DISTRIBUTION.md) | Self-hosting the gateway, private index |
 | [antigravity-mcp.md](antigravity-mcp.md) | Wiring the brain into your MCP client |
 
 ## 6. Support

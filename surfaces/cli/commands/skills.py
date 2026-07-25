@@ -234,6 +234,19 @@ def draft(
         flag = "" if cited == len(d.steps) else f"  [{len(d.steps) - cited} UNCITED]"
         typer.echo(f"  {d.name}.md  ({len(d.steps)} steps, {cited} cited){flag}")
 
+    # "Drafted 0 skill(s)" with no explanation sent people back to this same command in a
+    # loop. Say which half failed — no claims to cluster, or claims too scattered.
+    if not names:
+        typer.echo("")
+        if not claims:
+            typer.echo("  No claims to cluster — nothing was compiled from that path.")
+            typer.echo("  Check it holds prose docs (CONTRIBUTING / ADRs / README), then:")
+            typer.echo("    praxis build --docs <path>   — compile them first")
+        else:
+            typer.echo(f"  {len(claims)} claim(s) found, but no topic had enough related")
+            typer.echo("  claims to form a skill. Point --docs at docs that state rules")
+            typer.echo("  (\"always…\", \"never…\", \"must…\") — ADRs and CONTRIBUTING work best.")
+
 
 @app.command("list")
 def list_cmd() -> None:

@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import os
+
 import pytest
 from typer.testing import CliRunner
 
@@ -271,10 +273,14 @@ class TestInitCommand:
         assert "Python" in result.output or "Markdown" in result.output or "Found" in result.output
 
     def test_init_forbidden_directory_guard(self):
+        # The guard's forbidden list is platform-specific, and a Windows path
+        # resolves to a harmless relative directory on POSIX (and vice versa),
+        # so ask for one this OS actually protects.
+        forbidden = "C:\\Windows\\System32" if os.name == "nt" else "/usr"
         runner = CliRunner()
         result = runner.invoke(
             init_app,
-            ["--path", "C:\\Windows\\System32"],
+            ["--path", forbidden],
             obj=_make_container(),
         )
         assert result.exit_code == 1

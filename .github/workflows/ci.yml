@@ -21,6 +21,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Git identity
+        # test_brain_store.py drives real `git commit` against temp repos; a
+        # bare runner has no user.name/user.email, so the commits fail.
+        run: |
+          git config --global user.name "praxis-ci"
+          git config --global user.email "ci@praxis.invalid"
+
       - name: Install
         run: python -m pip install --upgrade pip && pip install -e ".[dev]"
 

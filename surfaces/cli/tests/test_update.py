@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from typer.testing import CliRunner
 from surfaces.cli.app import app
 from surfaces.cli.services.update_service import UpdateService, parse_version
@@ -48,10 +48,42 @@ def test_update_service_notification():
 def test_update_command_displays_available_update():
     # Regression: the command consumed the status generator with a `for` loop, which
     # swallows StopIteration, so it always printed "up to date". It must surface a real
-    # "Update available" result.
+    # "Update available" result. (CliRunner stdin isn't a TTY, so the command shows the
+    # install command instead of shelling out to pip — see test_update_installs_with_yes.)
     with patch("surfaces.cli.services.update_service.current_version", return_value="0.1.0"), \
          patch.object(UpdateService, "fetch_latest_version", return_value="9.9.9"):
         result = runner.invoke(app, ["update"])
     assert result.exit_code == 0
     assert "Update available" in result.output and "9.9.9" in result.output
+
+
+def test_update_installs_with_yes():
+    # --yes performs the upgrade: it must actually call perform_upgrade (never a real pip
+    # run in tests — perform_upgrade is mocked).
+    with patch("surfaces.cli.services.update_service.current_version", return_value="0.1.0"), \
+         patch.object(UpdateService, "fetch_latest_version", return_value="9.9.9"), \
+         patch.object(UpdateService, "perform_upgrade", return_value=(True, "ok")) as up:
+        result = runner.invoke(app, ["update", "--yes"])
+    assert result.exit_code == 0
+    up.assert_called_once()
+    assert "Upgraded to v9.9.9" in result.output
+
+
+def test_perform_upgrade_invokes_pip():
+    service = UpdateService()
+    fake = MagicMock(returncode=0, stdout="Successfully installed praxis-cli-9.9.9", stderr="")
+    with patch("surfaces.cli.services.update_service.subprocess.run", return_value=fake) as run:
+        ok, detail = service.perform_upgrade()
+    assert ok is True
+    cmd = run.call_args[0][0]
+    assert "--upgrade" in cmd and "praxis-cli" in cmd
+    assert "https://eldrion.in/dist/simple/" in cmd
+
+
+def test_perform_upgrade_reports_failure():
+    service = UpdateService()
+    fake = MagicMock(returncode=1, stdout="", stderr="ERROR: No matching distribution")
+    with patch("surfaces.cli.services.update_service.subprocess.run", return_value=fake):
+        ok, detail = service.perform_upgrade()
+    assert ok is False and "ERROR" in detail
 

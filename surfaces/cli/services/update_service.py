@@ -1,4 +1,6 @@
 import re
+import subprocess
+import sys
 import time
 import urllib.request
 from importlib.metadata import version as pkg_version, PackageNotFoundError
@@ -8,6 +10,8 @@ from typing import Generator, Optional, Tuple
 # checks the SAME channel users install from. (Was the GitHub Releases API — a private
 # repo with no releases, so it could never actually report an update.)
 LATEST_MANIFEST_URL = "https://eldrion.in/dist/latest.txt"
+# The PEP 503 index `pip --extra-index-url` resolves against — same host, same channel.
+INDEX_URL = "https://eldrion.in/dist/simple/"
 _WHEEL_VERSION_RE = re.compile(r"-(\d[^-]*)-py3-", re.IGNORECASE)
 
 
@@ -65,11 +69,27 @@ class UpdateService:
             yield 100
             return (
                 f"Update available! Current: v{cur} → Latest: v{latest}\n"
-                f"Re-run your praxis-cli install command with 'pip install --upgrade' to update."
+                f"Run 'praxis update' to install it."
             )
 
         yield 100
         return f"Praxis is up to date (Version {cur})"
+
+    def perform_upgrade(self) -> Tuple[bool, str]:
+        """Upgrade praxis-cli in place via pip against the private index, using the SAME
+        interpreter that's running us (so it lands where this install lives). Returns
+        (ok, last_output_line). The new code takes effect on the next `praxis` invocation."""
+        cmd = [
+            sys.executable, "-m", "pip", "install", "--upgrade",
+            "--extra-index-url", INDEX_URL, "praxis-cli",
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        except Exception as e:  # network, pip missing, timeout — report, don't crash
+            return False, str(e)
+        out = (proc.stdout + proc.stderr).strip()
+        last = out.splitlines()[-1] if out else ""
+        return proc.returncode == 0, last
 
     def get_update_notification(self) -> Optional[str]:
         """Quick silent check for update notification banner."""

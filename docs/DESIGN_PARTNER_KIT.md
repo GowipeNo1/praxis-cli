@@ -94,9 +94,9 @@ not projected ones.
   (your **source never touches the cloud**); `praxis push` then publishes the **sealed brain
   artifact** (certified skills + cited claims, not source) to your gateway so your team
   serves it. The first push installs a git pre-push hook, so every subsequent `git push`
-  keeps the brain in sync automatically — no manual step. (No telemetry is collected today,
-  so there is nothing to opt out of; the sync itself is the product's core loop, not an
-  add-on.)
+  keeps the brain in sync automatically — no manual step. (Telemetry is a few local-only
+  counters — builds, skill reads — written to `~/.praxis/telemetry.json` and never
+  transmitted; opt out with `praxis config set telemetry off` or `PRAXIS_TELEMETRY=0`.)
 - For a demo recording, you choose what to capture — offer to record against a stand-in
   repo and keep your real brain for private metrics.
 

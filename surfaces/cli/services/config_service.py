@@ -9,11 +9,16 @@ class ConfigService:
     # older release carries that release's version; reporting it as "the" version is a
     # lie about what is running, on `config list` and `config get` alike.
     _DERIVED = {"version": current_version}
+    # User-facing aliases so the documented command reads naturally. The privacy
+    # doc and kit tell partners `praxis config set telemetry off`; the contract
+    # field is telemetry_enabled.
+    _ALIASES = {"telemetry": "telemetry_enabled"}
 
     def __init__(self, config_provider: ConfigurationProvider):
         self._config_provider = config_provider
 
     def get_value(self, key: str) -> Any:
+        key = self._ALIASES.get(key, key)
         if key in self._DERIVED:
             return self._DERIVED[key]()
         config_data = self._config_provider.load()
@@ -23,6 +28,7 @@ class ConfigService:
         return None
 
     def set_value(self, key: str, value: Any) -> None:
+        key = self._ALIASES.get(key, key)
         if key in self._DERIVED:
             raise ValidationError(
                 f"'{key}' is derived from the installed package and cannot be set."
@@ -35,9 +41,9 @@ class ConfigService:
         expected_type = type(getattr(ConfigContract(), key)) if hasattr(ConfigContract(), key) else str
         try:
             if expected_type is bool and isinstance(value, str):
-                if value.lower() in ("true", "1", "yes"):
+                if value.lower() in ("true", "1", "yes", "on"):
                     casted = True
-                elif value.lower() in ("false", "0", "no"):
+                elif value.lower() in ("false", "0", "no", "off"):
                     casted = False
                 else:
                     raise ValueError("Invalid boolean string")

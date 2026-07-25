@@ -143,6 +143,9 @@ class BrainMCPServer:
             rec = {"skill": name, "at": datetime.datetime.now().isoformat(timespec="seconds")}
             with meter.open("a", encoding="utf-8") as fh:
                 fh.write(_json.dumps(rec) + "\n")
+            # Local-only telemetry counter (ADR-0008); honours the opt-out, never transmitted.
+            from surfaces.cli.services.telemetry_service import TelemetryService
+            TelemetryService().record_event("skill_read")
         except Exception:
             pass
 

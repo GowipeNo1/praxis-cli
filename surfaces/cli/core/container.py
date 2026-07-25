@@ -16,6 +16,13 @@ class Container:
     def get_update_service(self) -> UpdateService:
         return UpdateService()
 
+    def get_telemetry_service(self):
+        """Local-only operational counters (skill reads, builds). Never
+        transmitted — see ADR-0008. Opt out with `praxis config set telemetry
+        off` or PRAXIS_TELEMETRY=0."""
+        from surfaces.cli.services.telemetry_service import TelemetryService
+        return TelemetryService()
+
     def get_history_service(self):
         from surfaces.cli.core.repository import RepositoryRepository
         from surfaces.cli.services.workspace_service import WorkspaceService

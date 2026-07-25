@@ -19,19 +19,25 @@ from typing import Dict, Any, Optional
 
 
 class TelemetryService:
-    def __init__(self, data_dir: Path | None = None) -> None:
+    def __init__(self, data_dir: Path | None = None, config_path: Path | None = None) -> None:
         self.data_dir = data_dir or (Path.home() / ".praxis")
         self.telemetry_path = self.data_dir / "telemetry.json"
+        # Read opt-out from the SAME file `praxis config set` writes
+        # (~/.praxis/config.json). Default follows data_dir so the reader and the
+        # setter never disagree — the pre-S-R3 bug was is_enabled reading a
+        # cwd-local config.toml that config set never touched.
+        self.config_path = config_path or (self.data_dir / "config.json")
 
     def is_enabled(self) -> bool:
-        """Check if telemetry is enabled."""
-        if os.environ.get("PRAXIS_TELEMETRY", "").lower() in ("0", "false", "off"):
+        """Check if telemetry is enabled. Local-only opt-out, two authoritative
+        surfaces both reading config.json: `praxis config set telemetry off` and
+        `PRAXIS_TELEMETRY=0`."""
+        if os.environ.get("PRAXIS_TELEMETRY", "").lower() in ("0", "false", "off", "no"):
             return False
-        config_path = Path.cwd() / ".praxis" / "config.toml"
-        if config_path.exists():
+        if self.config_path.exists():
             try:
-                content = config_path.read_text(encoding="utf-8")
-                if "telemetry = false" in content.lower() or "telemetry = \"off\"" in content.lower():
+                data = json.loads(self.config_path.read_text(encoding="utf-8"))
+                if data.get("telemetry_enabled") is False:
                     return False
             except Exception:
                 pass

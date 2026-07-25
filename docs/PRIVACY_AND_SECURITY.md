@@ -39,21 +39,27 @@ public/non-sensitive queries.
 
 ---
 
-## 3. Telemetry: none is collected today
+## 3. Telemetry: local-only, never transmitted
 
-**No telemetry is collected or transmitted at all.** A `TelemetryService` exists in the
-codebase but no command instantiates it, so no counter is ever recorded and
-`~/.praxis/telemetry.json` is never created. Its own contract states:
+Praxis records a few **operational counters on your machine** — how many builds you ran
+and how many times an agent read a certified skill — plus the compiler/brain-health/runtime
+structure the service defines. These are written to `~/.praxis/telemetry.json` and **never
+leave the machine**: there is no network path, no HTTP client, no endpoint. This is asserted
+by a test that fails if any recording path opens a socket, not left to intent (ADR-0008).
 
-> No source code, no prompts, no file contents, no tokens ever collected.
+> No source code, no prompts, no file contents, no tokens, no identities ever collected.
 
-When local counters are wired up they will be **local-only and never transmitted** —
-consistent with the residency boundary in section 5 — and this section will document the
-opt-out that actually works. Until then there is nothing to opt out of: the documented
-`praxis config set telemetry off` is **not** a working command today (the config key is
-`telemetry_enabled` and it accepts `true/false`, not `on/off`), and `PRAXIS_TELEMETRY=0`
-is read only by the unreachable service. Neither changes any behaviour, because there is
-no behaviour to change.
+This is stricter than the residency boundary in section 5: ADR-0006 lets the *sealed brain*
+cross on explicit push; telemetry crosses **never**.
+
+**Opt out** — one authoritative switch, two ways to set it, both reading `~/.praxis/config.json`:
+
+```
+praxis config set telemetry off      # turn back on with: praxis config set telemetry on
+```
+
+or set `PRAXIS_TELEMETRY=0` in the environment. When disabled, no counter is recorded and
+`~/.praxis/telemetry.json` is not created.
 
 ---
 

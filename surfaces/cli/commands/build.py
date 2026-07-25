@@ -102,6 +102,15 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
     if not skills:
         console.warning("No certified skills yet — run `praxis skills draft --docs <path>` then `praxis skills approve`.")
     console.console.print(f"\n  Next: praxis push\n")
+    _record_build()
+
+
+def _record_build() -> None:
+    """Local-only build counter (ADR-0008). Fail-open — telemetry never breaks a build."""
+    try:
+        container.get_telemetry_service().record_event("build")
+    except Exception:
+        pass
 
 
 @app.callback(invoke_without_command=True)
@@ -152,3 +161,4 @@ def build(
     console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(rs.id for rs in repositories) or 'none'}")
     console.console.print(f"  [bold]Brain hash:[/bold]    {manifest.brain_hash[:16]}...")
     console.console.print(f"\n  Next: praxis push\n")
+    _record_build()

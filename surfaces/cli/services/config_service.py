@@ -2,12 +2,20 @@ from typing import Dict, Any
 from surfaces.cli.core.interfaces import ConfigurationProvider
 from surfaces.cli.contracts.config_contract import ConfigContract
 from surfaces.cli.core.errors import ValidationError
+from surfaces.cli.services.update_service import current_version
 
 class ConfigService:
+    # Derived from the installed package, never from disk. A config.json written by an
+    # older release carries that release's version; reporting it as "the" version is a
+    # lie about what is running, on `config list` and `config get` alike.
+    _DERIVED = {"version": current_version}
+
     def __init__(self, config_provider: ConfigurationProvider):
         self._config_provider = config_provider
 
     def get_value(self, key: str) -> Any:
+        if key in self._DERIVED:
+            return self._DERIVED[key]()
         config_data = self._config_provider.load()
         contract = ConfigContract.from_dict(config_data)
         if hasattr(contract, key):
@@ -15,6 +23,10 @@ class ConfigService:
         return None
 
     def set_value(self, key: str, value: Any) -> None:
+        if key in self._DERIVED:
+            raise ValidationError(
+                f"'{key}' is derived from the installed package and cannot be set."
+            )
         config_data = self._config_provider.load()
         contract = ConfigContract.from_dict(config_data)
         if not hasattr(contract, key):
@@ -38,7 +50,10 @@ class ConfigService:
         self._config_provider.save(contract.to_dict())
 
     def list_config(self) -> Dict[str, Any]:
-        return self._config_provider.load()
+        return {
+            **self._config_provider.load(),
+            **{k: fn() for k, fn in self._DERIVED.items()},
+        }
 
     def reset_to_defaults(self) -> None:
         contract = ConfigContract()

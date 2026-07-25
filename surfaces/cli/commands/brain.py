@@ -52,10 +52,16 @@ def _claim_text(claim: Dict) -> str:
     return md.get("human_readable") or claim.get("object", "")
 
 
-def _search_claims(claims: List[Dict], query: str, limit: int = 20) -> List[Dict]:
+def _search_claims(claims: List[Dict], query: str, limit: int = 20) -> Tuple[List[Dict], int]:
+    """Returns (page, total) — the caller must not print the capped length as the total."""
     q = query.lower()
     hits = [c for c in claims if q in _claim_text(c).lower() or q in c.get("object", "").lower()]
-    return hits[:limit]
+    return hits[:limit], len(hits)
+
+
+def _count_label(shown: int, total: int) -> str:
+    """`total` is the truth; say so plainly when the list was capped."""
+    return f"{total}" if shown == total else f"{total} (showing {shown} of {total})"
 
 
 @app.command(name="inspect")
@@ -74,8 +80,10 @@ def inspect_brain(
     console.console.print("\n[bold]Praxis Company Brain Inspector[/bold]\n")
 
     if target:
-        hits = _search_claims(claims, target)
-        console.console.print(f"  [bold]Claims matching '{target}':[/bold] {len(hits)}")
+        hits, total = _search_claims(claims, target)
+        console.console.print(
+            f"  [bold]Claims matching '{target}':[/bold] {_count_label(len(hits), total)}"
+        )
         for c in hits:
             url = _claim_url(c)
             cite = f"  [dim]{url}[/dim]" if url else ""
@@ -106,8 +114,11 @@ def search_brain(
         console.warning("No compiled brain found. Run 'praxis build' first.")
         return
     _, claims, _ = _load_brain(brain_dir)
-    hits = _search_claims(claims, query)
-    console.console.print(f"\n[bold]Praxis Brain Search: '{query}'[/bold]  ({len(hits)} match)\n")
+    hits, total = _search_claims(claims, query)
+    console.console.print(
+        f"\n[bold]Praxis Brain Search: '{query}'[/bold]  "
+        f"({_count_label(len(hits), total)} match)\n"
+    )
     for c in hits:
         url = _claim_url(c)
         cite = f"  [dim]{url}[/dim]" if url else ""

@@ -5,7 +5,7 @@
 > **LLMs generate answers.**  
 > **Praxis compiles organizational intelligence.**  
 
-```bash
+```text
 pip install --force-reinstall --extra-index-url https://eldrion.in/dist/simple/ praxis-cli → praxis login → praxis init → praxis build → praxis connect
                                                                             ↓
                                                             Your AI now understands your company
@@ -21,7 +21,8 @@ Praxis compiles your repositories, architecture decision records (ADRs), ownersh
 # 1. Install Praxis CLI (Private Partner Release)
 pip install --force-reinstall --extra-index-url https://eldrion.in/dist/simple/ praxis-cli
 
-# 2. Establish device identity (GitHub Device Flow — opens github.com to authorize)
+# 2. Establish device identity (GitHub Device Flow — prints a github.com URL and a
+#    device code for you to open and enter; no browser is launched for you)
 praxis login
 
 # 3. Initialize your workspace
@@ -50,7 +51,7 @@ Are you a Design Partner onboarding an engineering team? Check out our complete 
 - [Design Partner Kit](docs/DESIGN_PARTNER_KIT.md) — 30-minute onboarding checklist, 5 recommended questions, feedback form.
 - [Enterprise Distribution Guide](docs/ENTERPRISE_DISTRIBUTION.md) — Private PyPI release, hosting, and partner tokens.
 - [Antigravity / MCP Integration](docs/antigravity-mcp.md) — Connecting your AI IDE to the Company Brain over MCP.
-- [Privacy & Security Boundary Policy](docs/PRIVACY_AND_SECURITY.md) — Zero-trust code boundary, POSIX permissions, and telemetry opt-out.
+- [Privacy & Security Boundary Policy](docs/PRIVACY_AND_SECURITY.md) — what stays local, what leaves and when, and every file Praxis writes on your disk.
 
 ---
 
@@ -62,9 +63,9 @@ Developers ask one question immediately: **"What leaves my machine?"**
 | :--- | :---: | :--- |
 | **Source Files** | ❌ **Never** | Remains local on developer device |
 | **Raw Code** | ❌ **Never** | Local machine only |
-| **Extracted Knowledge Graph** | ✅ **ONLY if user runs `praxis push`** | Private Organization Repository (`brain-<id>`) |
-| **Credentials & Tokens** | ❌ **Never** | `~/.praxis/credentials.json` (POSIX `0600`) |
-| **Anonymous Operational Telemetry** | ✅ **Optional** | Aggregated 3-layer counters (`praxis config set telemetry off`) |
+| **Extracted Knowledge Graph** | ✅ **ONLY if user runs `praxis push`** | Your Praxis gateway — the sealed brain artifact, uploaded over HTTPS |
+| **Credentials & Tokens** | ❌ **Never** | `~/.praxis/workspace/credentials.json` (POSIX `0600` where the OS supports it) |
+| **Operational Telemetry** | ❌ **Never** | None is collected today — no counter is recorded and nothing is transmitted |
 
 ---
 
@@ -78,12 +79,13 @@ praxis graph auth
 ```text
 Praxis Knowledge Graph — 'auth'
 
-  AuthService [Class]  auth.py
-     └── imports  Session  session.py
-
-  login [Function]  auth.py
-     (no relationships)
+  AuthService [Class]  src/auth.py
+     └── inherits → BaseService
 ```
+
+Architecture edges come from compiled **source**, so include it when you build
+(`praxis build --docs . --code .`); a docs-only brain has claims but no edges, and
+`graph` says so rather than inventing any.
 
 ### 2. Deterministic Explanations (`praxis explain`)
 Explain a compiled topic — components and evidence-backed claims — without running any LLM. Pass any entity or topic your brain contains; unknown topics report "no evidence" rather than inventing an answer:
@@ -92,13 +94,15 @@ praxis explain auth
 ```
 
 ### 3. Automatic Sync on Git Push (`praxis push`)
-The first `praxis push` installs a fail-open git pre-push hook, so every subsequent `git push` rebuilds and pushes your Company Brain automatically — no extra step, team-wide as each developer pushes once:
+The first `praxis push` installs a fail-open git pre-push hook, so every subsequent `git push` rebuilds and pushes your Company Brain automatically — no extra step. The hook lives in `.git/hooks`, so it is per-clone: each developer gets it by running `praxis push` once themselves.
 ```bash
 praxis push
 ```
 
 ### 4. Self-Healing Diagnostics (`praxis doctor --fix`)
-Diagnose and automatically repair missing dependencies, permissions, or MCP connections:
+Run seven deterministic health checks. `--fix` repairs the three that are safely
+automatable — an uninitialized workspace config, a missing data directory, and a
+detected-but-unconfigured MCP connection — and prints the remediation for the rest:
 ```bash
 praxis doctor --fix
 ```

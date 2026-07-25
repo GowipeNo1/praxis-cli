@@ -35,7 +35,7 @@ def explain(
     repo: str = typer.Argument(..., help="Repository name."),
     query: str = typer.Argument(..., help="Query string."),
 ):
-    """Explain planning, execution time, and provider weights of a query."""
+    """Explain which providers ran, how many duplicates were dropped, and timings."""
     console = container.context.console
     runtime = container.get_knowledge_runtime()
 

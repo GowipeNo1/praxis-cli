@@ -43,6 +43,17 @@ class GateResult:
     reason: str
     by_predicate: Dict[str, Dict[str, int]] = field(default_factory=dict)
 
+    @property
+    def judged(self) -> int:
+        """Claims the reviewer actually ruled on — the precision denominator."""
+        return self.correct + self.wrong
+
+    @property
+    def precision_display(self) -> str:
+        """Precision as text. With nothing judged the metric is UNKNOWN, not 0% —
+        rendering `0.0` as "0%" states a measurement no one made."""
+        return f"{self.precision:.0%}" if self.judged else "n/a (0 judged)"
+
     def to_dict(self) -> Dict:
         return {
             "total": self.total,
@@ -50,7 +61,7 @@ class GateResult:
             "correct": self.correct,
             "wrong": self.wrong,
             "unsure": self.unsure,
-            "precision": round(self.precision, 3),
+            "precision": round(self.precision, 3) if self.judged else None,
             "threshold": self.threshold,
             "passed": self.passed,
             "reason": self.reason,
@@ -135,10 +146,17 @@ def score_reviews(path: Path) -> GateResult:
 
     if judged < MIN_REVIEWED:
         passed = False
-        reason = (
-            f"Not enough judged claims: {judged}/{MIN_REVIEWED} minimum. "
-            f"Review more claims in the sheet."
-        )
+        if total < MIN_REVIEWED:
+            # Don't send the reviewer looking for lines the sheet does not contain.
+            reason = (
+                f"The sheet holds only {total} claim(s); the gate needs {MIN_REVIEWED} "
+                f"judged. Scan more history first."
+            )
+        else:
+            reason = (
+                f"Not enough judged claims: {judged}/{MIN_REVIEWED} minimum. "
+                f"Review more claims in the sheet."
+            )
     elif precision >= PRECISION_THRESHOLD:
         passed = True
         reason = f"Precision {precision:.0%} >= {PRECISION_THRESHOLD:.0%} threshold."

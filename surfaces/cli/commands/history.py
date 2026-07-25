@@ -44,6 +44,15 @@ def scan(
     for pred, n in sorted(by_pred.items()):
         console.console.print(f"    {pred:<22} {n}")
 
+    if not claims:
+        # An empty sheet has nothing to mark; sending the user to review it is a dead end.
+        console.console.print(
+            f"\n  Nothing to review — this history yielded no claims.\n"
+            f"  Mine deeper with `praxis history scan {repo} --max-commits 10000`, "
+            f"or pick a repo with more history.\n"
+        )
+        return
+
     console.console.print(f"\n  [bold]Sample:[/bold]")
     for c in claims[:show]:
         stmt = c.metadata.get("human_readable", f"{c.subject} {c.predicate} {c.object}")
@@ -90,7 +99,7 @@ def gate(
     icon = "[bold green]✓ PASS[/bold green]" if result.passed else "[bold red]✗ FAIL[/bold red]"
     console.console.print(f"\n  {icon}  Claim Quality Gate — {repo}")
     console.console.print(
-        f"  Precision: [bold]{result.precision:.0%}[/bold] "
+        f"  Precision: [bold]{result.precision_display}[/bold] "
         f"(threshold {result.threshold:.0%})"
     )
     console.console.print(

@@ -24,7 +24,12 @@ class VectorRetrievalProvider:
             results.append(RetrievalResult(
                 uri=item["id"],  # Vector stubs store ID as URI
                 score=item["score"],
-                evidence="Semantic Match",
+                # The vector index is a local stub (runtime/index/providers/vector.py
+                # reports provider "mock-local") — it substring-matches entity ids and
+                # returns a constant 1.0. Calling that a "Semantic Match" presents an
+                # unmeasured constant as a similarity score.
+                # ponytail: swap this label the day a real embedding tier lands.
+                evidence="id substring match (vector tier is a local stub, not embeddings)",
                 source="vector",
                 metadata={},
             ))

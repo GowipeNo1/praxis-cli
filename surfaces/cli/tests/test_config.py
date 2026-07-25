@@ -5,6 +5,7 @@ from unittest.mock import patch
 from surfaces.cli.core.config import ConfigRepository
 from surfaces.cli.core.errors import ConfigurationError, ValidationError
 from surfaces.cli.services.config_service import ConfigService
+from surfaces.cli.services.update_service import current_version
 from typer.testing import CliRunner
 from surfaces.cli.app import app
 
@@ -14,7 +15,8 @@ def test_config_defaults(tmp_path):
     config_file = tmp_path / "config.json"
     mgr = ConfigRepository(config_path=config_file)
     data = mgr.load()
-    assert data["version"] == "0.1.0"
+    # The version is the installed package's, not a hardcoded literal (S-R2).
+    assert data["version"] == current_version()
     assert data["logging_level"] == "INFO"
     assert config_file.exists()
 
@@ -57,7 +59,7 @@ def test_config_commands(tmp_path):
     with patch("surfaces.cli.core.config.get_config_path", return_value=tmp_path / "config.json"):
         result = runner.invoke(app, ["config", "list"])
         assert result.exit_code == 0
-        assert "version: 0.1.0" in result.output
+        assert f"version: {current_version()}" in result.output
         
         result_set = runner.invoke(app, ["config", "set", "logging_level", "DEBUG"])
         assert result_set.exit_code == 0

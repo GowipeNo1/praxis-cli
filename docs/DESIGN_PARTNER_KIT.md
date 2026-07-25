@@ -15,14 +15,16 @@ and offline — see [Privacy & Security](PRIVACY_AND_SECURITY.md)).
 # 1. Install (≈2 min) — private index, needs your invite
 pip install --extra-index-url https://eldrion.in/dist/simple/ praxis-cli
 
-# 2. Identity (GitHub Device Flow — opens github.com to authorize this device)
+# 2. Identity (GitHub Device Flow — prints a github.com URL + device code to enter;
+#    it does not open a browser for you)
 praxis login
 
 # 3. Set up the workspace in your repo
 cd <your-repo> && praxis init
 
 # 4. Compile your Company Brain (deterministic, local, no LLM)
-praxis build            # or: praxis build --docs   to compile ADRs / docs
+praxis build            # or: praxis build --docs .   to compile this repo's ADRs / docs
+                        #     add --code . for the architecture graph from its source
 
 # 5. Draft, review & certify — YOU are the named approver
 praxis skills draft --docs .   # cluster the compiled claims into draft skills
@@ -38,7 +40,8 @@ praxis build                   # re-seal, now with the certified skill inside
 praxis push
 
 # 7. Wire it into your tools
-praxis connect          # local stdio, or `connect --remote` to serve the pushed brain
+praxis connect          # local stdio — but once you have run `login --remote`, plain
+                        # `connect` uses that gateway. `connect --remote <url>` is explicit.
 
 # 8. Prove it end-to-end
 #    Ask your AI a question the certified rule answers — the answer comes back
@@ -71,8 +74,10 @@ scored rubric:
 
 Three real signals, all producible in one session:
 
-- **TTFCS** — time to first certified skill (cold `praxis build` → first approved,
-  cited skill). Printed by `build`.
+- **TTFCS** — time to first certified skill: wall-clock from a cold `praxis build` to
+  your first approved, cited skill. Time it yourself: `build --docs`/`--code` prints its
+  own compile elapsed (`built in 0.5s`) and plain `praxis build` prints no timing at all,
+  so neither is the end-to-end TTFCS.
 - **Token / context delta** — the same real task in your IDE, with vs without the brain
   connected. Record the IDE-reported token counts and publish whatever they say.
 - **Executions/week** — the skill-read counter increments each time your agent pulls a
@@ -89,8 +94,9 @@ not projected ones.
   (your **source never touches the cloud**); `praxis push` then publishes the **sealed brain
   artifact** (certified skills + cited claims, not source) to your gateway so your team
   serves it. The first push installs a git pre-push hook, so every subsequent `git push`
-  keeps the brain in sync automatically — no manual step. (Set `PRAXIS_TELEMETRY=0` etc. as
-  you like; the sync itself is the product's core loop, not an add-on.)
+  keeps the brain in sync automatically — no manual step. (No telemetry is collected today,
+  so there is nothing to opt out of; the sync itself is the product's core loop, not an
+  add-on.)
 - For a demo recording, you choose what to capture — offer to record against a stand-in
   repo and keep your real brain for private metrics.
 

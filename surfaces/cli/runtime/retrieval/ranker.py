@@ -7,6 +7,9 @@ from surfaces.cli.core.errors import RankingError
 
 class Ranker:
     def __init__(self, weights: Dict[str, float] = None) -> None:
+        # Configured defaults, not learned or tuned against a labelled set — a final_score
+        # is a weighted blend of provider hits, not a measured relevance. The vector leg
+        # is a local stub (see runtime/retrieval/providers/vector.py).
         self.weights = weights or {
             "keyword": 0.30,
             "vector": 0.30,

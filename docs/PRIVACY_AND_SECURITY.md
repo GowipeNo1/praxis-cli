@@ -25,10 +25,11 @@ explicit command or an explicit connector choice.
 
 | Action | What is sent | Where | Trigger |
 |---|---|---|---|
-| `praxis update` | a version string request | the release index (`eldrion.in/dist`) | running `update`, or a periodic check |
-| `praxis login` | your GitHub identity token, once | GitHub + the praxis gateway | running `login --remote` |
-| `praxis push` / `pull` / `connect --remote` | the **sealed brain artifact** (claims + skills, *not* raw code) | your praxis gateway | explicit `push`/`pull`/remote connect |
-| `praxis ask --connector openai\|gemini` | your question text | that LLM provider | choosing a third-party connector |
+| `praxis update` | a `GET` for `latest.txt` (nothing about you is sent) | the release index (`eldrion.in/dist`) | running `update` — there is no background/periodic check |
+| `praxis update` (after you confirm) | a `pip install --upgrade` against the index | the release index | confirming the upgrade prompt |
+| `praxis login` | your GitHub identity token | GitHub, then the praxis identity endpoint | running `login`; `login --remote <url>` additionally opens a gateway session |
+| `praxis push` / `pull` / `connect --remote <url>` | the **sealed brain artifact** (claims + skills, *not* raw code) | your praxis gateway | explicit `push`/`pull`/remote connect |
+| `praxis ask --connector openai\|gemini --live` | your question text | that LLM provider | choosing a third-party connector **and** passing `--live` (without `--live`, `ask` calls nothing) |
 | thread connectors (e.g. GitHub) | API requests to the forge you named | that forge | ingesting threads you configured |
 
 **Partner data rule (ADR-0006):** private partner data must run **deterministic-only or
@@ -38,24 +39,21 @@ public/non-sensitive queries.
 
 ---
 
-## 3. Telemetry is local-only
+## 3. Telemetry: none is collected today
 
-Telemetry is **stored on your machine and never transmitted.** It writes operational
-counters to `~/.praxis/telemetry.json` — file/entity/claim counts, compile time, query
-latency, and adoption-funnel flags. Per the service's own contract:
+**No telemetry is collected or transmitted at all.** A `TelemetryService` exists in the
+codebase but no command instantiates it, so no counter is ever recorded and
+`~/.praxis/telemetry.json` is never created. Its own contract states:
 
 > No source code, no prompts, no file contents, no tokens ever collected.
 
-There is no network transmission in the telemetry path — it is a local metrics file you
-can read, keep, or delete.
-
-Opt out entirely:
-
-```bash
-praxis config set telemetry off      # persistent, per-workspace
-# or
-export PRAXIS_TELEMETRY=0             # per-session / CI
-```
+When local counters are wired up they will be **local-only and never transmitted** —
+consistent with the residency boundary in section 5 — and this section will document the
+opt-out that actually works. Until then there is nothing to opt out of: the documented
+`praxis config set telemetry off` is **not** a working command today (the config key is
+`telemetry_enabled` and it accepts `true/false`, not `on/off`), and `PRAXIS_TELEMETRY=0`
+is read only by the unreachable service. Neither changes any behaviour, because there is
+no behaviour to change.
 
 ---
 
@@ -63,10 +61,14 @@ export PRAXIS_TELEMETRY=0             # per-session / CI
 
 | Path | Contents |
 |---|---|
-| `<repo>/.praxis/config.toml` | workspace config (connector default, telemetry flag) |
+| `<repo>/.praxis/config.toml` | workspace config (workspace name, default connector, repository path, thresholds) |
+| `<repo>/.praxis/skills/` | draft and certified skill markdown |
+| `~/.praxis/config.json` | global config (`praxis config set` writes here) |
 | `~/.praxis/brain/` | the compiled Company Brain artifact |
-| `~/.praxis/cloud.json` | gateway session token, written by `login` (only if you use the cloud) |
-| `~/.praxis/telemetry.json` | local metrics (section 3) |
+| `~/.praxis/workspace/credentials.json` | GitHub token from `login` (POSIX `0600` where the OS supports it) |
+| `~/.praxis/workspace/profile.json` | your local identity (name, email, device id) |
+| `~/.praxis/cloud.json` | gateway session token, written by `login --remote` (only if you use the cloud) |
+| `~/.praxis/skill_reads.jsonl` | one line per certified-skill read served over MCP |
 
 `PRAXIS_BRAIN_DIR` overrides the brain location. Credentials and tokens live only in
 environment variables or these local files — never checked into a repo, never embedded
@@ -77,7 +79,8 @@ in the brain artifact.
 ## 5. The sealed-artifact guarantee
 
 `praxis push` publishes the **sealed brain artifact** to the gateway — the intended step
-for cloud serving and team sharing. The gateway serves it statelessly, runs no inference,
+for cloud serving and team sharing. Note that it also **removes the local brain directory
+after a successful upload** unless you pass `--keep`. The gateway serves it statelessly, runs no inference,
 and never receives a raw repo. The boundary is that your **source** never leaves your
 machine — not that the certified brain doesn't; publishing the brain is exactly how a team
 serves the same certified skills to everyone. The seal (a content hash over the artifact)

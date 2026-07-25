@@ -143,7 +143,10 @@ class TestQualityGate:
         qg.write_review_sheet(self._claims(), sheet)
         result = qg.score_reviews(sheet)
         assert not result.passed
-        assert "Not enough" in result.reason
+        # This fixture yields fewer claims than MIN_REVIEWED, so the gate must say the
+        # sheet is too small rather than tell the reviewer to judge lines it lacks (S-R2).
+        assert str(qg.MIN_REVIEWED) in result.reason
+        assert "Review more claims in the sheet" not in result.reason
 
     def test_gate_passes_at_threshold(self, tmp_path):
         sheet = tmp_path / "backend.jsonl"

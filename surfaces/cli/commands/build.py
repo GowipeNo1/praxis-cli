@@ -160,5 +160,7 @@ def build(
     (console.success if manifest.knowledge_nodes else console.warning)(msg)
     console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(rs.id for rs in repositories) or 'none'}")
     console.console.print(f"  [bold]Brain hash:[/bold]    {manifest.brain_hash[:16]}...")
-    console.console.print(f"\n  Next: praxis push\n")
+    # With no repos the brain is empty — don't invite pushing it; register one first.
+    next_step = "praxis push" if repositories else "praxis repo add <path>"
+    console.console.print(f"\n  Next: {next_step}\n")
     _record_build()

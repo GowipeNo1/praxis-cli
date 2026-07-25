@@ -71,6 +71,10 @@ def connect(
         if any(r.action == "configured" for r in results):
             typer.echo("  Restart the tool to load the Company Brain MCP server.")
             typer.echo("")
+        elif results and all(r.action == "skipped" for r in results):
+            typer.echo("  No supported AI tool found. Install Claude Code, or configure")
+            typer.echo("  MCP manually — see docs/antigravity-mcp.md.")
+            typer.echo("")
     except ConnectError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(exc.exit_code)

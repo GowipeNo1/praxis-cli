@@ -34,55 +34,28 @@ def rebuild(
 
     container = ctx.obj
     t_start = time.perf_counter()
-    cleared: list = []
-    errors: list = []
 
-    # ── Clear index ───────────────────────────────────────────────────────────
-    typer.echo("  Clearing index...", nl=False)
-    try:
-        idx_svc = container.get_index_service() if hasattr(container, "get_index_service") else None
-        if idx_svc and hasattr(idx_svc, "clear"):
-            idx_svc.clear(workspace=workspace)
-        cleared.append("index")
-        typer.echo("  done")
-    except Exception as exc:
-        errors.append(f"index: {exc}")
-        typer.echo(f"  skipped ({exc})")
-
-    # ── Clear graph ───────────────────────────────────────────────────────────
-    typer.echo("  Clearing graph...", nl=False)
-    try:
-        graph_svc = container.get_graph_service() if hasattr(container, "get_graph_service") else None
-        if graph_svc and hasattr(graph_svc, "clear"):
-            graph_svc.clear(workspace=workspace)
-        cleared.append("graph")
-        typer.echo("  done")
-    except Exception as exc:
-        errors.append(f"graph: {exc}")
-        typer.echo(f"  skipped ({exc})")
+    # ── Clear index + graph — report each honestly, no fake "done" ────────────
+    for label, getter in (("index", "get_index_service"), ("graph", "get_graph_service")):
+        typer.echo(f"  Clearing {label}...", nl=False)
+        svc = getattr(container, getter, lambda: None)()
+        if svc is not None and hasattr(svc, "clear"):
+            try:
+                svc.clear(workspace=workspace)
+                typer.echo(" done")
+            except Exception as exc:
+                typer.echo(f" failed ({exc})")
+        else:
+            typer.echo(" skipped (no store)")
 
     # ── Re-sync ───────────────────────────────────────────────────────────────
+    # `sync` is the callback function itself (not a Click command wrapper), so call
+    # it directly. Crucially, sync aborts loudly (typer.Exit) rather than sealing an
+    # empty brain — so a no-op recompile never reaches the "✓ rebuilt" line below.
     typer.echo("  Running full sync...")
-    try:
-        from surfaces.cli.commands.sync import sync
-        from unittest.mock import MagicMock
-        # Invoke sync with the same context
-        sync.callback(ctx=ctx, workspace=workspace, verbose=False)  # type: ignore[attr-defined]
-    except Exception:
-        # sync is a typer command — call the underlying logic directly
-        _run_sync_inline(container, workspace)
+    from surfaces.cli.commands.sync import sync
+    sync(ctx=ctx, workspace=workspace, verbose=False)
 
     duration = round(time.perf_counter() - t_start, 1)
     typer.echo(f"✓ Company Brain rebuilt in {duration}s")
     typer.echo("")
-
-
-def _run_sync_inline(container, workspace: str) -> None:
-    """Minimal inline sync — scans and reports counts."""
-    try:
-        scan_svc = container.get_scan_service()
-        scan_result = scan_svc.scan(workspace=workspace)
-        files = len(getattr(scan_result, "files", []))
-        typer.echo(f"  Scanned: {files} files")
-    except Exception:
-        typer.echo("  Scan: unavailable (run sync separately)")

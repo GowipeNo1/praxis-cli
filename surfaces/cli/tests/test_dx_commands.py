@@ -233,7 +233,7 @@ class TestInitCommand:
     def test_init_shows_next_steps(self, tmp_path):
         runner = CliRunner()
         result = runner.invoke(init_app, ["--path", str(tmp_path)], obj=_make_container())
-        assert "praxis sync" in result.output
+        assert "praxis build" in result.output
         assert "praxis ask" in result.output
 
     def test_init_already_initialized_message(self, tmp_path):
@@ -526,7 +526,9 @@ class TestRebuildCommand:
     def test_rebuild_with_yes_flag(self):
         runner = CliRunner()
         result = runner.invoke(rebuild_app, ["--yes"], obj=_make_container())
-        assert result.exit_code == 0
+        # No repos registered → rebuild delegates to sync, which aborts loudly
+        # rather than sealing an empty brain (S-R6). "Rebuilding" still prints.
+        assert result.exit_code == 1
         assert "Rebuilding" in result.output
 
     def test_rebuild_shows_clearing_steps(self):
@@ -534,10 +536,11 @@ class TestRebuildCommand:
         result = runner.invoke(rebuild_app, ["--yes"], obj=_make_container())
         assert "Clearing" in result.output
 
-    def test_rebuild_shows_duration(self):
+    def test_rebuild_no_repos_does_not_claim_success(self):
+        """A no-op recompile must never print the '✓ rebuilt in' success line."""
         runner = CliRunner()
         result = runner.invoke(rebuild_app, ["--yes"], obj=_make_container())
-        assert "rebuilt in" in result.output
+        assert "rebuilt in" not in result.output
 
     def test_rebuild_abort_on_no(self):
         runner = CliRunner()
@@ -548,7 +551,7 @@ class TestRebuildCommand:
     def test_rebuild_confirm_yes(self):
         runner = CliRunner()
         result = runner.invoke(rebuild_app, [], input="y\n", obj=_make_container())
-        assert result.exit_code == 0
+        assert result.exit_code == 1
         assert "Rebuilding" in result.output
 
 

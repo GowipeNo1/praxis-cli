@@ -95,7 +95,10 @@ def status(
             # per-workspace retrieval index the offline compile never populates
             # would otherwise report 0 here and contradict the Brain line.
             summary["knowledge_entities"] = brain.manifest.knowledge_nodes
-            summary["checks"]["brain"] = "✓"
+            # A sealed brain with 0 entities is not "Healthy" — the compile found
+            # no supported source or rule-shaped docs. Warn so status stops ticking
+            # green over an empty brain (and the overall status drops off Healthy).
+            summary["checks"]["brain"] = "✓" if brain.manifest.knowledge_nodes else "⚠"
         else:
             summary["checks"]["brain"] = "⚠"
     except Exception:
@@ -149,6 +152,11 @@ def status(
         )
         repos_str = ", ".join(b["repositories"]) if b["repositories"] else "none"
         typer.echo(f"                 built from: {repos_str}")
+        if not b["entities"]:
+            typer.echo(
+                "                 0 entities — no supported source or rule-shaped "
+                "docs found; see `praxis doctor`"
+            )
     else:
         typer.echo(
             f"  Brain        : not built {summary['checks'].get('brain', '?')} "

@@ -126,8 +126,8 @@ def init(
         typer.echo("")
 
     typer.echo("  Next:")
-    typer.echo("    praxis sync      — compile your Company Brain")
-    typer.echo("    praxis ask \"....\" — ask a question")
-    typer.echo("    praxis status    — check Company Brain health")
+    typer.echo("    praxis build    — compile your Company Brain")
+    typer.echo("    praxis ask \"...\" — ask a question")
+    typer.echo("    praxis status   — check Company Brain health")
     typer.echo("")
 

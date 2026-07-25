@@ -13,7 +13,9 @@ class WorkspaceRepository:
         return self.workspaces_dir / name.lower()
 
     def exists(self, name: str) -> bool:
-        return self.get_workspace_path(name).exists()
+        # Agree with list(): an orphan dir without workspace.json is not a
+        # workspace, so create() heals it instead of raising AlreadyExists.
+        return (self.get_workspace_path(name) / "workspace.json").exists()
 
     def create(self, name: str, metadata: Dict[str, Any]) -> None:
         """Create workspace directory structure and initialize workspace.json."""

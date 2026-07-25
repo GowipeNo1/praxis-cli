@@ -54,6 +54,7 @@ def list_repositories():
     console.console.print("\n[bold]Repositories[/bold]\n")
     if not repos:
         console.console.print("  [dim]No repositories registered.[/dim]")
+        console.console.print("  [dim]Run: praxis repo add <path>[/dim]")
         return
 
     for r in repos:

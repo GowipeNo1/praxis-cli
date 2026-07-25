@@ -8,5 +8,6 @@ build/
 .eldrion/
 .praxis/
 .venv/
+.venv3*/
 credentials.json
 profile.json

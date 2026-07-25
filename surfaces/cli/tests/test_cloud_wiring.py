@@ -7,8 +7,13 @@ The full HTTP round-trip + 6 fail-closed gates live in the praxis repo
 """
 from __future__ import annotations
 
+import io
 import json
+import tarfile
 
+import pytest
+
+from surfaces.cli.core.errors import BrainError
 from surfaces.cli.contracts.connect_contract import MCP_SERVER_KEY
 from surfaces.cli.services.connect_service import ConnectService
 from surfaces.cli.services import cloud_client
@@ -51,16 +56,32 @@ def test_pack_dir_round_trips_and_is_artifact_only(tmp_path):
 
     tar_bytes = cloud_client.pack_dir(tmp_path / "brain")
 
-    import io, tarfile
     names = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz").getnames()
     assert MANIFEST_FILE in names and f"skills/{SKILL}" in names
     for n in names:
         assert not n.startswith("/") and ".." not in n and not n.startswith(".git"), n
 
+    if not hasattr(tarfile, "data_filter"):
+        pytest.skip("no tarfile safe-extraction filter on this Python patch release")
     cloud_client._unpack(tar_bytes, tmp_path / "pulled")
     brain = load_artifact(tmp_path / "pulled", verify=True)  # seal re-checked after transport
     assert brain.manifest.brain_hash == manifest.brain_hash
     assert cloud_client.manifest_workspace_id(tmp_path / "pulled") == "ws-partner"
+
+
+def test_unpack_fails_closed_without_safe_extraction_filter(tmp_path, monkeypatch):
+    """Pre-3.10.12 / pre-3.11.4 patch releases lack tarfile's "data" filter.
+
+    requires-python allows them, so _unpack must refuse rather than extract a
+    server-supplied archive with the path-traversal guard silently dropped.
+    """
+    _tiny_brain(tmp_path / "brain")
+    tar_bytes = cloud_client.pack_dir(tmp_path / "brain")
+    monkeypatch.delattr(tarfile, "data_filter", raising=False)
+
+    with pytest.raises(BrainError, match="safe-extraction filter"):
+        cloud_client._unpack(tar_bytes, tmp_path / "pulled")
+    assert not (tmp_path / "pulled").exists()
 
 
 # ── connect --remote writes a fileless HTTP entry ───────────────────────────────

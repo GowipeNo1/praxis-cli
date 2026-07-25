@@ -13,6 +13,7 @@ import io
 import json
 import os
 import shutil
+import sys
 import tarfile
 import urllib.error
 import urllib.request
@@ -60,9 +61,19 @@ def pack_dir(brain_dir: Path) -> bytes:
 
 
 def _unpack(tar_bytes: bytes, dest: Path) -> None:
+    # The "data" extraction filter blocks path traversal and absolute paths in a
+    # server-supplied archive. It is stdlib from 3.12, backported to 3.10.12 /
+    # 3.11.4 — but `requires-python` allows earlier patch releases, where
+    # extracting without it would be unsafe. Fail closed rather than silently
+    # dropping the guard.
+    if not hasattr(tarfile, "data_filter"):
+        raise BrainError(
+            "This Python is missing the tarfile safe-extraction filter "
+            f"(have {sys.version.split()[0]}). Upgrade to 3.10.12+, 3.11.4+, or 3.12+ to pull a brain."
+        )
     dest.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz") as tar:
-        tar.extractall(dest, filter="data")  # 3.12+ safe extraction
+        tar.extractall(dest, filter="data")
 
 
 def manifest_workspace_id(brain_dir: Path) -> str:

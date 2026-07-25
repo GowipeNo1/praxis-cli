@@ -60,6 +60,9 @@ def _make_container():
     c.get_memory_service.return_value.query.return_value = mem_result
     c.get_memory_service.return_value.remember.return_value = None
 
+    # active workspace (real string so status can render/serialize it)
+    c.get_active_workspace_name.return_value = "default"
+
     # knowledge runtime
     kr = MagicMock()
     kr.get_statistics.return_value = {"total_nodes": 500, "edge_count": 1200}

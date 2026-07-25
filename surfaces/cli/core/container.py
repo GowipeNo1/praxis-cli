@@ -131,6 +131,14 @@ class Container:
         registry = build_default_registry()
         return CompilerService(repo_repository, chunk_store, registry, knowledge_dir, active)
 
+    def get_active_workspace_name(self) -> str:
+        """The real active workspace (PRAXIS_WORKSPACE > local .praxis pin >
+        global config), so `status` shows what `workspace use` actually set."""
+        from surfaces.cli.core.workspace import WorkspaceRepository
+        from surfaces.cli.services.workspace_service import WorkspaceService
+        ws_repo = WorkspaceRepository(self.context.workspace_dir.parent / "workspaces")
+        return WorkspaceService(self.context.config_provider, ws_repo).get_active_workspace()
+
     def get_brain_export_service(self):
         from surfaces.cli.core.repository import RepositoryRepository
         from surfaces.cli.core.workspace import WorkspaceRepository

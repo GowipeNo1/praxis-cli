@@ -10,7 +10,7 @@ app = typer.Typer(name="status", help="Show Company Brain health.")
 @app.callback(invoke_without_command=True)
 def status(
     ctx: typer.Context,
-    workspace: str = typer.Option("default", "--workspace", "-w"),
+    workspace: str = typer.Option(None, "--workspace", "-w"),
     json_out: bool = typer.Option(False, "--json", help="Output as JSON"),
 ) -> None:
     """Display a health overview of your Company Brain.
@@ -20,6 +20,13 @@ def status(
     """
     import json as _json
     container = ctx.obj
+    # No --workspace given → show the real active workspace (env / local .praxis
+    # pin / global config), not a hardcoded "default" that ignores `workspace use`.
+    if workspace is None:
+        try:
+            workspace = container.get_active_workspace_name()
+        except Exception:
+            workspace = "default"
     summary: dict = {
         "workspace": workspace,
         "knowledge_entities": 0,
@@ -84,6 +91,10 @@ def status(
                 "generated_at": brain.manifest.generated_at,
                 "repositories": [r.id for r in brain.manifest.repositories],
             }
+            # The sealed brain is the source of truth for what's compiled. The
+            # per-workspace retrieval index the offline compile never populates
+            # would otherwise report 0 here and contradict the Brain line.
+            summary["knowledge_entities"] = brain.manifest.knowledge_nodes
             summary["checks"]["brain"] = "✓"
         else:
             summary["checks"]["brain"] = "⚠"

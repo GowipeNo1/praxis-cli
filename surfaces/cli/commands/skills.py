@@ -16,11 +16,15 @@ verbatim substring of its evidence (ADR-0001).
 """
 from __future__ import annotations
 
+import datetime
 import os
+import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import typer
+
+from surfaces.cli.contracts.identity_contract import UserIdentity
 
 from surfaces.cli.runtime.skills.skill_distiller import (
     SkillDraft,
@@ -85,9 +89,42 @@ def collect_certified(store: Path) -> Dict[str, str]:
     return {f.name: f.read_text(encoding="utf-8") for f in sorted(cert.glob("*.md"))}
 
 
-def approve_skill(name: str, store: Path) -> Path:
-    """Promote <store>/drafts/<name> to <store>/certified/<name>. Refuses any draft
-    with an [uncited] step (ADR-0002). Raises ValueError on missing/uncited."""
+def _approver_line(identity: UserIdentity) -> str:
+    """`Name <email>` (+ `(@github)` when linked) — the human on the hook (ADR-0009)."""
+    line = f"{identity.name} <{identity.email}>"
+    gh = (identity.providers.get("github") or {}).get("username")
+    return f"{line} (@{gh})" if gh else line
+
+
+def _stamp_approval(md: str, identity: UserIdentity) -> str:
+    """Inject approved_by / approved_at / device_id into the SKILL.md frontmatter,
+    just above its closing `---`. The stamp travels with the file into the brain's
+    skills/ namespace and is sealed by the ADR-0003 hash (ADR-0009)."""
+    stamp = (
+        f"approved_by: {_approver_line(identity)}\n"
+        f"approved_at: {datetime.datetime.now(datetime.timezone.utc).isoformat()}\n"
+        f"device_id: {identity.device_id}\n"
+    )
+    lines = md.splitlines(keepends=True)
+    # frontmatter is the block between the first `---` and the next `---`.
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return "".join(lines[:i]) + stamp + "".join(lines[i:])
+    # no frontmatter (shouldn't happen for a rendered skill) — prepend one.
+    return f"---\n{stamp}---\n\n{md}"
+
+
+def approve_skill(name: str, store: Path, identity: Optional[UserIdentity]) -> Path:
+    """Promote <store>/drafts/<name> to <store>/certified/<name>, stamping WHO
+    approved it into the frontmatter (ADR-0009). Refuses any draft with an
+    [uncited] step (ADR-0002) and refuses anonymous approval (no identity).
+    Raises ValueError on missing draft / uncited step / no identity."""
+    if identity is None:
+        raise ValueError(
+            "no identity — certification records a named human approver (ADR-0002/0009). "
+            "Run `praxis login` before approving."
+        )
     if not name.endswith(".md"):
         name = f"{name}.md"
     src = _drafts_dir(store) / name
@@ -102,9 +139,25 @@ def approve_skill(name: str, store: Path) -> Path:
     dst = _certified_dir(store)
     dst.mkdir(parents=True, exist_ok=True)
     target = dst / name
-    target.write_text(md, encoding="utf-8")
+    target.write_text(_stamp_approval(md, identity), encoding="utf-8")
     src.unlink()
     return target
+
+
+_APPROVED_BY_RE = re.compile(r"^approved_by:\s*(.+)$", re.MULTILINE)
+_APPROVED_AT_RE = re.compile(r"^approved_at:\s*(\S+)", re.MULTILINE)
+
+
+def _approval_of(certified: Path, name: str) -> str:
+    """One-line `— approved by <who> on <date>` for `skills list`, or '' if the
+    file predates ADR-0009 (no stamp)."""
+    md = (certified / name).read_text(encoding="utf-8")
+    who = _APPROVED_BY_RE.search(md)
+    if not who:
+        return ""
+    when = _APPROVED_AT_RE.search(md)
+    date = when.group(1)[:10] if when else "?"
+    return f"  — approved by {who.group(1).strip()} on {date}"
 
 
 # ── claim sourcing ──────────────────────────────────────────────────────────────
@@ -260,6 +313,9 @@ def list_cmd() -> None:
     typer.echo(f"certified ({len(listing['certified'])}):")
     for n in listing["certified"]:
         typer.echo(f"  {n}")
+        approval = _approval_of(_certified_dir(store), n)
+        if approval:
+            typer.echo(approval)
 
     # Guide the next step rather than leaving an empty listing dead-ended.
     if not listing["drafts"] and not listing["certified"]:
@@ -272,11 +328,31 @@ def list_cmd() -> None:
         typer.echo(f"  Next: praxis skills approve {listing['drafts'][0]}")
 
 
-@app.command()
-def approve(name: str = typer.Argument(..., help="Draft filename to certify.")) -> None:
-    """Promote a draft to certified. Refuses any [uncited] step."""
+def _load_identity(ctx: typer.Context) -> Optional[UserIdentity]:
+    """The local approver profile (ADR-0007/0009), resolved the same way `whoami`
+    does. None when no profile exists → approval is refused, never anonymous."""
+    from surfaces.cli.services.identity_service import IdentityService
+    from surfaces.cli.core.errors import IdentityNotFoundError
+
+    data_dir = getattr(getattr(ctx.obj, "context", None), "workspace_dir", None)
+    if data_dir is None:
+        from surfaces.cli.core.paths import get_workspace_dir
+        data_dir = get_workspace_dir()
     try:
-        target = approve_skill(name, skills_store())
+        return IdentityService(data_dir).load()
+    except IdentityNotFoundError:
+        return None
+
+
+@app.command()
+def approve(
+    ctx: typer.Context,
+    name: str = typer.Argument(..., help="Draft filename to certify."),
+) -> None:
+    """Promote a draft to certified. Refuses any [uncited] step, and stamps who
+    approved it (ADR-0009) — approving with no `praxis login` profile fails loudly."""
+    try:
+        target = approve_skill(name, skills_store(), _load_identity(ctx))
     except ValueError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1)

@@ -63,11 +63,21 @@ def graph(
     console.console.print("")
     if len(entities) > 15:
         console.console.print("  [dim]…truncated. Narrow the target to see the rest.[/dim]\n")
-    # A docs-only build has no edges by design (architecture comes from source), so an
-    # all-empty graph is expected, not a failure — point at the command that fills it in.
+    # No edges has two different causes; saying the wrong one sends the user in circles.
+    # If the brain already holds code entities, source WAS compiled and there simply were
+    # no inheritance edges — recompiling would not help (and `build` REPLACES the brain
+    # rather than merging, so a bare `--code` would drop the docs claims).
     if not brain.relationships:
-        console.console.print(
-            "  [dim]No relationships in this brain — a docs-only build has no architecture "
-            "edges.[/dim]\n"
-            "  Compile source to populate the graph: [bold]praxis build --code .[/bold]\n"
-        )
+        has_code = any(e.kind in {"Class", "Function"} for e in brain.entities)
+        if has_code:
+            console.console.print(
+                "  [dim]No architecture edges — this brain's source has no class "
+                "inheritance to graph.[/dim]\n"
+            )
+        else:
+            console.console.print(
+                "  [dim]No architecture edges — this brain was built from docs only, and "
+                "edges come from source.[/dim]\n"
+                "  Compile both together (build replaces the brain, so pass both): "
+                "[bold]praxis build --docs . --code .[/bold]\n"
+            )

@@ -7,8 +7,6 @@ import re
 
 import typer
 
-from surfaces.cli.app import container
-
 app = typer.Typer(help="Explain a component from the compiled Company Brain.")
 
 _LEADING_MARKER = re.compile(r"^\s*[-*+]\s+")
@@ -17,7 +15,7 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
 _CODE = re.compile(r"`([^`]+)`")
 
 
-def render_evidence(text: str, limit: int = 120) -> str:
+def render_evidence(text: str, limit: int | None = 120) -> str:
     """Render a claim's evidence for the DEFAULT (non-verbatim) view.
 
     Markdown emphasis becomes terminal styling — `**must**` prints bold, `` `x` ``
@@ -30,12 +28,15 @@ def render_evidence(text: str, limit: int = 120) -> str:
 
     Faithfulness (ADR-0001) is a property of the stored `object`, not of this view;
     the exact stored bytes are one flag away — `explain --verbatim`.
+
+    `limit=None` disables truncation entirely — `ask` renders whole claims, since
+    a truncated answer is a wrong answer.
     """
     from rich.markup import escape
 
     s = _LINK.sub(r"\1", _LEADING_MARKER.sub("", " ".join(text.split())))
     truncated = False
-    if len(s) > limit:
+    if limit is not None and len(s) > limit:
         s = s[:limit].rsplit(" ", 1)[0].rstrip(" ,;:.")
         truncated = True
     s = escape(s)
@@ -53,6 +54,11 @@ def explain(
     ),
 ):
     """Explain a component using only evidence compiled into the Company Brain."""
+    # Imported here, not at module scope: `surfaces.cli.app` imports every command
+    # module at startup, so a module-level import of it means anything importing
+    # this module *first* re-enters a half-built app and silently loses `explain`
+    # from the command table.
+    from surfaces.cli.app import container
     from surfaces.cli.core.errors import BrainError
     from surfaces.cli.runtime.brain.artifact import load_artifact
 

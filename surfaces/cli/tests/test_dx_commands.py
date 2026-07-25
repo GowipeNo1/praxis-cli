@@ -384,25 +384,30 @@ class TestSyncCommand:
 # ══════════════════════════════════════════════════════════════════════════════
 
 class TestAskCommand:
+    """The connector path. Since ADR-0010 (S-R8) it is reached with `--live`;
+    the default answers deterministically from the compiled brain instead
+    (covered by test_ask_from_brain.py). These assertions are unchanged —
+    only the flag that selects the path they were written for."""
+
     def test_ask_basic(self):
         runner = CliRunner()
-        result = runner.invoke(ask_app, ["Where is auth?"], obj=_make_container())
+        result = runner.invoke(ask_app, ["Where is auth?", "--live"], obj=_make_container())
         assert result.exit_code == 0
         assert "auth" in result.output.lower()
 
     def test_ask_shows_confidence(self):
         runner = CliRunner()
-        result = runner.invoke(ask_app, ["test?"], obj=_make_container())
+        result = runner.invoke(ask_app, ["test?", "--live"], obj=_make_container())
         assert "Confidence" in result.output
 
     def test_ask_shows_connector(self):
         runner = CliRunner()
-        result = runner.invoke(ask_app, ["test?"], obj=_make_container())
+        result = runner.invoke(ask_app, ["test?", "--live"], obj=_make_container())
         assert "local" in result.output
 
     def test_ask_raw_flag(self):
         runner = CliRunner()
-        result = runner.invoke(ask_app, ["--raw", "test?"], obj=_make_container())
+        result = runner.invoke(ask_app, ["--raw", "--live", "test?"], obj=_make_container())
         assert result.exit_code == 0
         import json
         data = json.loads(result.output)
@@ -412,20 +417,20 @@ class TestAskCommand:
     def test_ask_with_connector_flag(self):
         runner = CliRunner()
         result = runner.invoke(
-            ask_app, ["--connector", "claude", "test?"], obj=_make_container()
+            ask_app, ["--connector", "claude", "--live", "test?"], obj=_make_container()
         )
         assert result.exit_code == 0
 
     def test_ask_no_routing_flag(self):
         runner = CliRunner()
         result = runner.invoke(
-            ask_app, ["--no-routing", "test?"], obj=_make_container()
+            ask_app, ["--no-routing", "--live", "test?"], obj=_make_container()
         )
         assert result.exit_code == 0
 
     def test_ask_question_echoed(self):
         runner = CliRunner()
-        result = runner.invoke(ask_app, ["What is auth?"], obj=_make_container())
+        result = runner.invoke(ask_app, ["What is auth?", "--live"], obj=_make_container())
         assert "What is auth?" in result.output
 
 

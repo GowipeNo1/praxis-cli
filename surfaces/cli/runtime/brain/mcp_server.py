@@ -13,6 +13,7 @@ needs no changes).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,6 +22,20 @@ from surfaces.cli.runtime.contracts.brain_manifest_contract import BRAIN_FORMAT_
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "praxis-company-brain"
+
+# Function words are dropped before scoring so they cannot out-vote the terms
+# that actually distinguish one claim from another — the same rule the kernel's
+# FTS path applies. Without this, any question containing "what/is/the" scores
+# against nearly every claim, so an absent topic returns a page of incidental
+# matches instead of an honest "no evidence" (ADR-0010 §5). Every deontic word
+# (must, required, approval, ...) is deliberately kept — that is the signal
+# governance claims are ranked on.
+_STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for",
+    "from", "how", "in", "is", "it", "its", "of", "on", "or", "that", "the",
+    "this", "to", "was", "were", "what", "when", "where", "which", "who",
+    "why", "will", "with",
+})
 
 _TOOLS = [
     {
@@ -84,16 +99,51 @@ class BrainMCPServer:
             return self._skills(arguments.get("name"))
         raise KeyError(f"Unknown tool: {name}")
 
+    @staticmethod
+    def query_terms(query: str) -> List[str]:
+        """Content terms of a question, ranked-on. Split on non-word characters
+        (not `.split()`) so a hyphenated compound like 'sync-tool' becomes two
+        independent terms, then drop function words. Falls back to the raw
+        tokens if the question is nothing but function words."""
+        tokens = re.findall(r"\w+", query.lower())
+        return [t for t in tokens if t not in _STOPWORDS] or tokens
+
     def _search(self, query: str, limit: int) -> Dict:
-        terms = [t for t in query.lower().split() if t]
+        texts = [
+            (c, f"{c.subject} {c.predicate} {c.object} {c.metadata.get('human_readable', '')}".lower())
+            for c in self._brain.claims
+        ]
+        terms = self._discriminating_terms(self.query_terms(query), texts)
+
         scored = []
-        for c in self._brain.claims:
-            text = f"{c.subject} {c.predicate} {c.object} {c.metadata.get('human_readable', '')}".lower()
+        for c, text in texts:
             score = sum(text.count(t) for t in terms) if terms else 0
             if score > 0:
                 scored.append((score, c))
         scored.sort(key=lambda pair: -pair[0])
         return {"results": [self._claim_view(c) for _, c in scored[:limit]]}
+
+    @staticmethod
+    def _discriminating_terms(terms: List[str], texts: List[tuple]) -> List[str]:
+        """Drop query terms carried by most of the corpus — they distinguish nothing.
+
+        The fixed `_STOPWORDS` list cannot do this job: the words that flood a
+        *governance* corpus are the deontic ones ("must", "required", "approval"),
+        and those are precisely the terms that must stay searchable in a corpus
+        where they are rare. So the corpus decides, not a vocabulary. Without it,
+        every question containing "must" matches every rule in the brain, and an
+        absent topic gets a confident wrong claim instead of an honest refusal.
+
+        This is document-frequency filtering, not weighting: the scorer is a raw
+        term count with no IDF, so a term present everywhere adds the same amount
+        everywhere and can only add noise.
+        """
+        n = len(texts)
+        if not n:
+            return terms
+        # ponytail: majority cut-off, no tuning knob. Swap in bm25/IDF if ranking
+        # order (not just membership) starts to mislead on a real partner corpus.
+        return [t for t in terms if sum(1 for _, txt in texts if t in txt) * 2 <= n]
 
     def _ask(self, question: str) -> Dict:
         found = self._search(question, limit=5)["results"]
@@ -158,6 +208,9 @@ class BrainMCPServer:
             "confidence": c.confidence,
             "statement": c.metadata.get("human_readable", f"{c.subject} {c.predicate} {c.object}"),
             "source": c.metadata.get("source", "compiler"),
+            # A claim served without its permalink is an uncited citation — the
+            # agent over MCP gets the same evidence link the CLI prints (ADR-0010 §6).
+            "evidence_url": c.metadata.get("evidence_url", ""),
         }
 
     # ── JSON-RPC 2.0 framing ─────────────────────────────────────────────────

@@ -33,6 +33,7 @@ def push(
         return
     console = container.context.console
     from surfaces.cli.services import cloud_client
+    from surfaces.cli.core.errors import BrainError
 
     cfg = cloud_client.load_cloud_config()  # persisted by `praxis login --remote`
     base_url = remote or os.environ.get("PRAXIS_CLOUD_URL") or cfg.get("url")
@@ -57,10 +58,22 @@ def push(
             brain_dir, base_url, token, workspace_id=workspace_id, delete_after=not keep,
         )
     except cloud_client.CloudError as exc:
-        console.console.print(f"  [bold red]✗[/bold red] gateway rejected the push ({exc})\n")
+        console.console.print(
+            f"  [bold red]✗[/bold red] gateway rejected the push ({exc})\n"
+            f"  Local brain kept at {brain_dir} — nothing was removed.\n"
+        )
+        raise typer.Exit(1)
+    except BrainError as exc:  # upload could not be confirmed — see cloud_client.push
+        console.console.print(
+            f"  [bold red]✗[/bold red] upload not confirmed — {exc}\n"
+            f"  Nothing was removed. Retry, or `praxis push --keep` to upload without deleting.\n"
+        )
         raise typer.Exit(1)
     except Exception as exc:  # noqa: BLE001 — surface transport/pack failures cleanly
-        console.console.print(f"  [bold red]✗[/bold red] {exc}\n")
+        console.console.print(
+            f"  [bold red]✗[/bold red] {exc}\n"
+            f"  Local brain kept at {brain_dir} — nothing was removed.\n"
+        )
         raise typer.Exit(1)
 
     console.success(f"Pushed and sealed — brain_hash {brain_hash[:12]}…")

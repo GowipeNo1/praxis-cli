@@ -4,8 +4,9 @@ Ported from praxis `src/praxis/cloud/client.py` (the praxis repo carries the 6
 gate evals). The push payload is ONLY the sealed artifact (claims/graph/skills/
 manifest) — never the raw repo. `push` deletes the local brain on confirmed
 upload (transient-local: the brain is a reproducible derivative, never precious
-state); `connect --remote` serves straight from the gateway, materializing
-nothing on the employee's disk.
+state) — where *confirmed* means hash-matched and read back verified, not merely
+"the POST returned 200" (S-R9); `connect --remote` serves straight from the
+gateway, materializing nothing on the employee's disk.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import os
 import shutil
 import sys
 import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -77,8 +79,15 @@ def _unpack(tar_bytes: bytes, dest: Path) -> None:
 
 
 def manifest_workspace_id(brain_dir: Path) -> str:
-    data = json.loads((Path(brain_dir) / MANIFEST_FILE).read_text(encoding="utf-8"))
-    return data.get("workspace", {}).get("id", "")
+    return _manifest(brain_dir).get("workspace", {}).get("id", "")
+
+
+def manifest_brain_hash(brain_dir: Path) -> str:
+    return _manifest(brain_dir).get("brainHash", "")
+
+
+def _manifest(brain_dir: Path) -> Dict:
+    return json.loads((Path(brain_dir) / MANIFEST_FILE).read_text(encoding="utf-8"))
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────────
@@ -95,7 +104,14 @@ def _request(method: str, url: str, token: Optional[str], *,
         with urllib.request.urlopen(req) as resp:
             return resp.read()
     except urllib.error.HTTPError as exc:
-        raise CloudError(exc.code, exc.read().decode("utf-8", "replace")) from None
+        detail = exc.read().decode("utf-8", "replace")
+        # The error body is server-controlled and lands in the terminal (and any
+        # scrollback/log around it). A gateway that echoes the request — hostile
+        # or merely over-verbose — would print our bearer token verbatim. Scrub it
+        # here, the one place every command's HTTP errors pass through.
+        if token:
+            detail = detail.replace(token, "***")
+        raise CloudError(exc.code, detail) from None
 
 
 # ── identity: GitHub token -> praxis session token (ADR-0007) ────────────────────
@@ -174,11 +190,36 @@ def push_bytes(tar_bytes: bytes, base_url: str, token: Optional[str], *, workspa
 
 def push(brain_dir: Path, base_url: str, token: Optional[str], *,
          workspace_id: str, delete_after: bool = True) -> str:
-    """Pack + upload the sealed brain. On confirmed upload, securely remove the
-    local brain dir (transient-local, ADR-0006). Returns the brain_hash."""
+    """Pack + upload the sealed brain, then remove the local dir (transient-local,
+    ADR-0006 §6). Returns the brain_hash.
+
+    §6 authorises deletion only after a **confirmed** push. A POST returning JSON
+    is not confirmation: it proves nothing about what the gateway stored, and the
+    local copy is the only one. Confirmed here means the returned hash is ours AND
+    the artifact reads back from the gateway and re-passes the ADR-0003 seal.
+    Anything short of that keeps the local brain and raises.
+    """
     brain_dir = Path(brain_dir)
+    local_hash = manifest_brain_hash(brain_dir)
     brain_hash = push_bytes(pack_dir(brain_dir), base_url, token, workspace_id=workspace_id)
+
+    if brain_hash != local_hash:
+        raise BrainError(
+            f"Gateway returned brain_hash {brain_hash[:12]}… but the local artifact is "
+            f"{local_hash[:12]}… — the upload is not the brain you built. Local brain kept "
+            f"at {brain_dir}."
+        )
     if delete_after:
+        # Read it back before removing the only copy. `pull` unpacks and runs
+        # load_artifact(verify=True), so a short read, a wrong blob, or a tampered
+        # one raises here — before the rmtree, never after it.
+        with tempfile.TemporaryDirectory() as tmp:
+            readback = pull(workspace_id, base_url, token, Path(tmp))
+            if readback.manifest.brain_hash != local_hash:
+                raise BrainError(
+                    f"Gateway served back brain_hash {readback.manifest.brain_hash[:12]}…, "
+                    f"expected {local_hash[:12]}… — local brain kept at {brain_dir}."
+                )
         shutil.rmtree(brain_dir, ignore_errors=True)
     return brain_hash
 

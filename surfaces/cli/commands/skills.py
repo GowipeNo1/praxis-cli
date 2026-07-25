@@ -162,19 +162,23 @@ def compile_repo_code(repo_path, repo: str):
 
 def compile_registered_repos(repo_service):
     """Compile every enabled, on-disk registered repo (docs + code) into aggregated
-    (entities, claims, relationships, repo_names). The offline workspace compile that
-    `praxis sync` and `praxis build` share — reuses the ADR-0005 per-repo compilers."""
+    (entities, claims, relationships, repositories). The offline workspace compile that
+    `praxis sync` and `praxis build` share — reuses the ADR-0005 per-repo compilers.
+
+    The 4th element is a list of RepositorySource so the sealed manifest records what
+    the brain was built from (surfaced by `praxis status` as "built from: ...")."""
+    from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
     entities: dict = {}
     claims: list = []
     relationships: list = []
-    names: list = []
+    sources: list = []
     for r in repo_service.list_repositories():
         if not getattr(r, "enabled", True):
             continue
         path = Path(r.path)
         if not path.exists():
             continue
-        names.append(r.name)
+        sources.append(RepositorySource(id=r.name, source_commit=getattr(r, "commit", None) or ""))
         e, c = compile_repo_docs(path, r.name)
         for x in e:
             entities[x.id] = x
@@ -184,7 +188,7 @@ def compile_registered_repos(repo_service):
             entities[x.id] = x
         claims += c
         relationships += rels
-    return list(entities.values()), claims, relationships, names
+    return list(entities.values()), claims, relationships, sources
 
 
 # ── CLI commands (thin wrappers over the pure core) ─────────────────────────────

@@ -48,10 +48,10 @@ def sync(
         )
         from surfaces.cli.runtime.brain.artifact import write_artifact
 
-        ents, claims, rels, _ = compile_registered_repos(container.get_repository_service())
+        ents, claims, rels, repositories = compile_registered_repos(container.get_repository_service())
         manifest = write_artifact(
             container.get_brain_dir(),
-            workspace_id=workspace, workspace_name=workspace, repositories=[],
+            workspace_id=workspace, workspace_name=workspace, repositories=repositories,
             entities=ents, claims=claims, relationships=rels,
             skills=collect_certified(skills_store()),
         )

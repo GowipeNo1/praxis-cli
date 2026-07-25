@@ -79,11 +79,12 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
 
     skills = collect_certified(skills_store())
     brain_dir = container.get_brain_dir()
+    from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
     manifest = write_artifact(
         brain_dir,
         workspace_id="spike",
         workspace_name=source_repo,
-        repositories=[],
+        repositories=[RepositorySource(id=source_repo, source_commit="")],
         entities=list(entities.values()),
         claims=claims,
         relationships=relationships,
@@ -127,7 +128,7 @@ def build(
     from surfaces.cli.runtime.brain.artifact import write_artifact
 
     repo_svc = container.get_repository_service()
-    entities, claims, relationships, repo_names = compile_registered_repos(repo_svc)
+    entities, claims, relationships, repositories = compile_registered_repos(repo_svc)
     # Fold the git-history "why" per repo (best-effort; a non-git dir yields none).
     for r in repo_svc.list_repositories():
         if getattr(r, "enabled", True) and Path(r.path).exists():
@@ -136,11 +137,11 @@ def build(
 
     manifest = write_artifact(
         container.get_brain_dir(),
-        workspace_id="default", workspace_name="default", repositories=[],
+        workspace_id="default", workspace_name="default", repositories=repositories,
         entities=entities, claims=claims, relationships=relationships, skills=skills,
     )
 
-    if not repo_names:
+    if not repositories:
         console.warning("No repositories registered. Run `praxis repo add <path>` then `praxis sync`.")
     msg = (f"Brain built — {manifest.knowledge_nodes} entities · {manifest.claims} claims "
            f"· {len(skills)} certified skill(s)")

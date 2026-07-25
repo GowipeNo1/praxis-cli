@@ -24,8 +24,9 @@ def test_compile_registered_repos_extracts_code(tmp_path):
     (tmp_path / "store.py").write_text(
         "import os\n\nclass Store:\n    def get(self, k):\n        return k\n", encoding="utf-8")
     svc = _RepoService([_Repo("r", tmp_path)])
-    entities, claims, relationships, names = compile_registered_repos(svc)
-    assert names == ["r"]
+    entities, claims, relationships, repositories = compile_registered_repos(svc)
+    # 4th element is RepositorySource[] so the manifest records "built from" (not []).
+    assert [rs.id for rs in repositories] == ["r"]
     assert any(e.name == "Store" and e.kind == "Class" for e in entities), \
         f"expected a Store class entity, got {[e.name for e in entities]}"
     assert claims  # e.g. "store.py contains Store"
@@ -34,6 +35,6 @@ def test_compile_registered_repos_extracts_code(tmp_path):
 def test_skips_missing_and_disabled_repos(tmp_path):
     disabled = _Repo("off", tmp_path); disabled.enabled = False
     missing = _Repo("gone", tmp_path / "does_not_exist")
-    entities, claims, relationships, names = compile_registered_repos(
+    entities, claims, relationships, repositories = compile_registered_repos(
         _RepoService([disabled, missing]))
-    assert names == [] and entities == []
+    assert repositories == [] and entities == []

@@ -160,6 +160,33 @@ def compile_repo_code(repo_path, repo: str):
     return list(entities.values()), claims, relationships
 
 
+def compile_registered_repos(repo_service):
+    """Compile every enabled, on-disk registered repo (docs + code) into aggregated
+    (entities, claims, relationships, repo_names). The offline workspace compile that
+    `praxis sync` and `praxis build` share — reuses the ADR-0005 per-repo compilers."""
+    entities: dict = {}
+    claims: list = []
+    relationships: list = []
+    names: list = []
+    for r in repo_service.list_repositories():
+        if not getattr(r, "enabled", True):
+            continue
+        path = Path(r.path)
+        if not path.exists():
+            continue
+        names.append(r.name)
+        e, c = compile_repo_docs(path, r.name)
+        for x in e:
+            entities[x.id] = x
+        claims += c
+        e, c, rels = compile_repo_code(path, r.name)
+        for x in e:
+            entities[x.id] = x
+        claims += c
+        relationships += rels
+    return list(entities.values()), claims, relationships, names
+
+
 # ── CLI commands (thin wrappers over the pure core) ─────────────────────────────
 
 @app.command()

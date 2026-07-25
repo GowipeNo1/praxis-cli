@@ -119,32 +119,32 @@ def build(
         _build_offline(docs, code, repo)
         return
     console = container.context.console
-    service = container.get_brain_export_service()
-
     console.console.print("\n[bold]Building Company Brain...[/bold]\n")
-    report = service.build()
-    m = report.manifest
 
-    if not report.repositories_compiled:
-        console.warning(
-            "No repositories were compiled. Run `praxis sync` first."
-        )
-
-    console.success(
-        f"Brain built — {m.knowledge_nodes} entities · {m.claims} claims"
+    from surfaces.cli.commands.skills import (
+        collect_certified, compile_registered_repos, skills_store,
     )
-    console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(report.repositories_compiled) or 'none'}")
-    if report.repositories_skipped:
-        console.console.print(
-            f"  [dim]Skipped (not compiled):[/dim] {', '.join(report.repositories_skipped)}"
-        )
-    if report.repositories_with_history:
-        console.console.print(
-            f"  [bold]History-enriched:[/bold] {', '.join(report.repositories_with_history)}"
-        )
-    else:
-        console.console.print(
-            "  [dim]No git-history claims (run `praxis history scan <repo>`).[/dim]"
-        )
-    console.console.print(f"  [bold]Brain hash:[/bold]    {m.brain_hash[:16]}...")
+    from surfaces.cli.runtime.brain.artifact import write_artifact
+
+    repo_svc = container.get_repository_service()
+    entities, claims, relationships, repo_names = compile_registered_repos(repo_svc)
+    # Fold the git-history "why" per repo (best-effort; a non-git dir yields none).
+    for r in repo_svc.list_repositories():
+        if getattr(r, "enabled", True) and Path(r.path).exists():
+            claims += _history_claims(Path(r.path), r.name)
+    skills = collect_certified(skills_store())
+
+    manifest = write_artifact(
+        container.get_brain_dir(),
+        workspace_id="default", workspace_name="default", repositories=[],
+        entities=entities, claims=claims, relationships=relationships, skills=skills,
+    )
+
+    if not repo_names:
+        console.warning("No repositories registered. Run `praxis repo add <path>` then `praxis sync`.")
+    msg = (f"Brain built — {manifest.knowledge_nodes} entities · {manifest.claims} claims "
+           f"· {len(skills)} certified skill(s)")
+    (console.success if manifest.knowledge_nodes else console.warning)(msg)
+    console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(repo_names) or 'none'}")
+    console.console.print(f"  [bold]Brain hash:[/bold]    {manifest.brain_hash[:16]}...")
     console.console.print(f"\n  Next: praxis push\n")

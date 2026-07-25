@@ -38,38 +38,35 @@ def sync(
         file_count = 0
         typer.echo(f"   0 files (scan unavailable)")
 
+    entity_count = 0
+    edge_count = 0
     try:
-        # ── Phase 2: Knowledge summary from runtime ───────────────────────────
+        # ── Phase 2: Compile docs + code → write the brain artifact ────────────
         typer.echo("  Compiling...", nl=False)
-        kr = container.get_knowledge_runtime()
-        stats = kr.get_statistics() if hasattr(kr, "get_statistics") else {}
-        entity_count = stats.get("total_nodes", stats.get("entity_count", 0))
+        from surfaces.cli.commands.skills import (
+            collect_certified, compile_registered_repos, skills_store,
+        )
+        from surfaces.cli.runtime.brain.artifact import write_artifact
+
+        ents, claims, rels, _ = compile_registered_repos(container.get_repository_service())
+        manifest = write_artifact(
+            container.get_brain_dir(),
+            workspace_id=workspace, workspace_name=workspace, repositories=[],
+            entities=ents, claims=claims, relationships=rels,
+            skills=collect_certified(skills_store()),
+        )
+        entity_count = manifest.knowledge_nodes
+        edge_count = len(rels)
         typer.echo(f"   {entity_count} entities")
     except Exception as exc:
         if verbose:
             typer.echo(f"  [compile error: {exc}]")
-        entity_count = 0
-        typer.echo(f"   0 entities (compile unavailable)")
+        typer.echo("   0 entities (compile unavailable)")
 
-    try:
-        # ── Phase 3: Index ────────────────────────────────────────────────────
-        typer.echo("  Indexing...", nl=False)
-        idx_stats = stats.get("index_stats", {})
-        idx_count = idx_stats.get("total", entity_count)
-        typer.echo(f"   {idx_count} entries indexed")
-    except Exception:
-        idx_count = 0
-        typer.echo(f"   0 entries")
-
-    try:
-        # ── Phase 4: Graph ────────────────────────────────────────────────────
-        typer.echo("  Graph...", nl=False)
-        graph_stats = stats.get("graph_stats", {})
-        edge_count = graph_stats.get("edge_count", graph_stats.get("edges", 0))
-        typer.echo(f"   {edge_count} edges compiled")
-    except Exception:
-        edge_count = 0
-        typer.echo(f"   0 edges")
+    # ── Phase 3: Index  ·  Phase 4: Graph — derived from the compiled brain ────
+    idx_count = entity_count
+    typer.echo(f"  Indexing...   {idx_count} entries indexed")
+    typer.echo(f"  Graph...   {edge_count} edges compiled")
 
     duration = round(time.perf_counter() - t_start, 1)
 

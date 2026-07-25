@@ -1,4 +1,5 @@
 """PolicyEvaluator evaluates policy rules using KnowledgeRuntime."""
+from dataclasses import replace
 from typing import List
 
 from surfaces.cli.runtime.runtime import KnowledgeRuntime
@@ -24,11 +25,12 @@ class PolicyEvaluator:
             try:
                 provider = self._registry.get(rule.category)
                 rule_violations = provider.evaluate_rule(repo_name, rule, runtime)
-                # propagate policy_id & severity
-                for v in rule_violations:
-                    v.policy_id = policy.id
-                    v.severity = policy.severity
-                violations.extend(rule_violations)
+                # propagate policy_id & severity without mutating the
+                # provider's instances (immutability rule) — return new copies.
+                violations.extend(
+                    replace(v, policy_id=policy.id, severity=policy.severity)
+                    for v in rule_violations
+                )
             except Exception as e:
                 raise RuleEvaluationError(f"Failed to evaluate rule {rule.id}: {e}")
         return violations

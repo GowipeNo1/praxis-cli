@@ -55,6 +55,22 @@ class TestMarkdownCompiler:
         ents, _, _ = MarkdownCompiler().compile_chunk(chunk, "ws")
         assert ents[0].kind == "Policy"
 
+    def test_verbatim_heading_claim_is_not_structural(self):
+        chunk = ChunkContract(
+            id="c1", document_id="d1", workspace="ws", repository="repo",
+            path="d.md", language="markdown", index=0, start_line=1, end_line=3,
+            checksum="h", text="## Overview\nbody", metadata={"heading": "## Overview"},
+        )
+        _, claims, _ = MarkdownCompiler().compile_chunk(chunk, "ws")
+        assert claims[0].metadata == {}  # object is verbatim in the chunk
+
+    def test_synthesized_heading_claim_is_structural(self):
+        # heading-less chunk -> synthesized "Document Preamble" label, not in text
+        chunk = make_chunk({}, path="d.md", lang="markdown")  # text="test chunk"
+        _, claims, _ = MarkdownCompiler().compile_chunk(chunk, "ws")
+        assert claims[0].object == "Document Preamble"
+        assert claims[0].metadata == {"structural": True}
+
 
 class TestSourceCompiler:
     def test_compile_chunk_class(self):

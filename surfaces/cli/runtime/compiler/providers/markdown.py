@@ -52,7 +52,12 @@ class MarkdownCompiler:
         )
         entities.append(section_ent)
 
-        # Claim: Repository contains Section/Policy
+        # Claim: Repository contains Section/Policy.
+        # `heading` is a real markdown heading line (verbatim first line of the
+        # chunk) for genuine sections, but a synthesized label ("Preamble" /
+        # "Document Preamble") for heading-less chunks. Mark the latter as a
+        # structural claim so the ADR-0001 verbatim gate exempts it — same
+        # treatment as Json `Key_`/`Item_` and Text `Key_` objects.
         c_id = make_claim_id(chunk.repository, "defines", heading)
         claims.append(ClaimContract(
             id=c_id,
@@ -61,7 +66,7 @@ class MarkdownCompiler:
             object=heading,
             confidence=0.9,
             evidence=ev_id,
-            metadata={},
+            metadata={} if heading in chunk.text else {"structural": True},
         ))
 
         return entities, claims, relationships

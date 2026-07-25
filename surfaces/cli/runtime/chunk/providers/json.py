@@ -29,20 +29,28 @@ class JsonChunker:
         idx = 0
 
         if isinstance(data, dict):
-            # Dict: Chunk by key-value pairs
-            for k, v in data.items():
+            # Dict: Chunk by key-value pairs. Resolve each pair's real span by
+            # walking a cursor through the source and bounding each pair at the
+            # start of the next key (or end of text) — an exact boundary rather
+            # than a fixed-offset estimate.
+            keys = list(data.keys())
+            key_starts = []
+            cursor = 0
+            for k in keys:
+                pos = text.find(f'"{k}"', cursor)
+                key_starts.append(pos)
+                if pos != -1:
+                    cursor = pos + len(k) + 2
+            for i, (k, v) in enumerate(data.items()):
                 chunk_val = json.dumps({k: v}, indent=2)
-                # Find substring start/end positions in original text to resolve line range
-                search_key = f'"{k}":'
-                start_pos = text.find(search_key)
+                start_pos = key_starts[i]
                 if start_pos == -1:
                     start_pos = 0
                     end_pos = len(text)
                 else:
-                    # Search end position by formatting value or using a rough estimate
-                    end_pos = start_pos + len(search_key) + len(json.dumps(v)) + 20
-                    if end_pos > len(text):
-                        end_pos = len(text)
+                    # End = start of the next locatable key, else end of text.
+                    nxt = next((p for p in key_starts[i + 1:] if p != -1), len(text))
+                    end_pos = nxt
 
                 s_line, e_line = line_range_of(text, start_pos, end_pos)
                 
@@ -63,18 +71,28 @@ class JsonChunker:
                 idx += 1
 
         elif isinstance(data, list):
-            # List: Chunk by individual items
+            # List: Chunk by individual items. Walk a cursor forward so each
+            # item is located after the previous one, and bound each item at the
+            # next item's start (or end of text) — no fixed-offset estimate.
+            # ponytail: content-prefix match is best-effort (primitives/repeats
+            # can mislocate); a positional JSON scanner is the exact fix if a
+            # real corpus needs precise per-item line spans (YAGNI for now).
+            item_starts = []
+            cursor = 0
+            for item in data:
+                probe = json.dumps(item)[:20]
+                pos = text.find(probe, cursor) if probe else -1
+                item_starts.append(pos)
+                if pos != -1:
+                    cursor = pos + max(len(probe), 1)
             for i, item in enumerate(data):
                 chunk_val = json.dumps(item, indent=2)
-                # Estimate item positions
-                start_pos = text.find(json.dumps(item)[:20])
+                start_pos = item_starts[i]
                 if start_pos == -1:
                     start_pos = 0
                     end_pos = len(text)
                 else:
-                    end_pos = start_pos + len(chunk_val) + 10
-                    if end_pos > len(text):
-                        end_pos = len(text)
+                    end_pos = next((p for p in item_starts[i + 1:] if p != -1), len(text))
 
                 s_line, e_line = line_range_of(text, start_pos, end_pos)
                 

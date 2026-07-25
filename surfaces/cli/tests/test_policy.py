@@ -136,6 +136,29 @@ class TestEvaluator:
         assert violations[0].policy_id == "policy1"
         assert violations[0].severity == PolicySeverity.HIGH
 
+    def test_evaluator_does_not_mutate_provider_violations(self):
+        from unittest.mock import MagicMock
+        from surfaces.cli.runtime.runtime import KnowledgeRuntime
+
+        original = ViolationContract(
+            policy_id="", rule_id="rule1", uri="u",
+            evidence_ids=[], severity=PolicySeverity.LOW, message="m",
+        )
+        mock_prov = MagicMock()
+        mock_prov.evaluate_rule.return_value = [original]
+
+        reg = build_default_registry()
+        reg.register(RuleCategory.ARCHITECTURE, mock_prov)
+        evaluator = PolicyEvaluator(reg)
+
+        r = RuleContract("rule1", "forbidden_imports: a -> b", RuleCategory.ARCHITECTURE)
+        p = PolicyContract("policy1", "N", "D", [r], PolicySeverity.HIGH)
+        out = evaluator.evaluate("backend", p, MagicMock(spec=KnowledgeRuntime))
+
+        # returned copy carries the policy's id/severity; the original is untouched
+        assert out[0].policy_id == "policy1" and out[0].severity == PolicySeverity.HIGH
+        assert original.policy_id == "" and original.severity == PolicySeverity.LOW
+
     def test_evaluator_error_raises(self):
         from unittest.mock import MagicMock
         from surfaces.cli.runtime.runtime import KnowledgeRuntime

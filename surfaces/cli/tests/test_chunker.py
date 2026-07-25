@@ -100,6 +100,14 @@ class TestJsonChunker:
         chunks = JsonChunker().chunk(doc)
         assert len(chunks) >= 0
 
+    def test_dict_pair_line_ranges_are_exact_not_estimated(self):
+        # each key on its own line -> spans bound at the next key, not a +20 guess
+        doc = make_doc('{\n  "a": 1,\n  "b": 2,\n  "c": 3\n}', "json")
+        chunks = JsonChunker().chunk(doc)
+        assert [c.metadata["key"] for c in chunks] == ["a", "b", "c"]
+        assert (chunks[0].start_line, chunks[0].end_line) == (2, 3)
+        assert (chunks[1].start_line, chunks[1].end_line) == (3, 4)
+
 
 class TestYamlChunker:
     def test_chunk_yaml(self):

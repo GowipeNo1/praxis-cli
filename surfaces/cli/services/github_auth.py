@@ -1,8 +1,8 @@
 """GitHub device-flow authentication + local credentials store.
 
 Design (ADR: provider-wrapped identity):
-  - Identity scope is `read:user` ONLY — no repo access via OAuth.
-    Brain-repo git access comes later via the Praxis GitHub App.
+  - OAuth scope is `repo` (see `_SCOPE`) — brain-repo push/pull needs write
+    access, requested by default at login.
   - The access token is stored in ~/.praxis/credentials.json (0600),
     NEVER in profile.json and never logged.
   - Stdlib urllib only — no new dependencies.
@@ -271,13 +271,19 @@ def get_brain_access_token(data_dir: Path) -> Optional[str]:
     if not user_token:
         return None
 
-    # Call Praxis token minting backend to request a GitHub App installation token
-    # for the 'praxis-ai' organization.
+    # Call Praxis token minting backend to request a GitHub App installation
+    # token. Host + organization come from the persisted session (self-hosted
+    # forks override api_url there), falling back to the session defaults.
+    from surfaces.cli.contracts.session_contract import PraxisSession
+
+    session = PraxisSession.load(data_dir)
+    api_url = (session.api_url if session else "https://api.praxis.in").rstrip("/")
+    organization = session.organization if session else "praxis-ai"
     try:
-        url = "https://api.praxis.in/auth/token"
+        url = f"{api_url}/auth/token"
         req = urllib.request.Request(
             url,
-            data=json.dumps({"organization": "praxis-ai"}).encode("utf-8"),
+            data=json.dumps({"organization": organization}).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {user_token}",

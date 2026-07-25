@@ -2,6 +2,7 @@
 Compiler Pipeline Orchestrator — compiles raw Chunk IR into Knowledge IR.
 Eliminates duplicate entities, claims, and relationships deterministically.
 """
+import logging
 from typing import Dict, List, Set, Tuple, Protocol, FrozenSet, runtime_checkable
 
 from surfaces.cli.runtime.contracts.chunk_contract import ChunkContract
@@ -9,6 +10,8 @@ from surfaces.cli.runtime.contracts.entity_contract import EntityContract
 from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
 from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
 from surfaces.cli.core.errors import CompilerError, CompilerNotFoundError
+
+logger = logging.getLogger(__name__)
 
 
 @runtime_checkable
@@ -50,6 +53,7 @@ class KnowledgeCompiler:
         seen_entities: Set[str] = set()
         seen_claims: Set[str] = set()
         seen_relationships: Set[str] = set()
+        skipped: List[str] = []
 
         for chunk in chunks:
             try:
@@ -71,8 +75,19 @@ class KnowledgeCompiler:
                         seen_relationships.add(rel.id)
                         relationships.append(rel)
 
-            except (CompilerNotFoundError, CompilerError, OSError):
-                continue  # Skip uncompilable chunks silently
+            except (CompilerNotFoundError, CompilerError, OSError) as exc:
+                # No silent caps (CLAUDE.md): record + report every dropped chunk.
+                skipped.append(chunk.id)
+                logger.warning(
+                    "compiler skipped chunk %s (language=%s): %s",
+                    chunk.id, chunk.language, exc,
+                )
+
+        if skipped:
+            logger.warning(
+                "compiler skipped %d/%d chunk(s): %s",
+                len(skipped), len(chunks), ", ".join(skipped),
+            )
 
         # Return sorted by ID for complete determinism
         return (

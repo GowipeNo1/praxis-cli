@@ -104,6 +104,31 @@ def status(
     except Exception:
         summary["checks"]["brain"] = "⚠"
 
+    # Executions — certified-skill reads served over MCP. This is the
+    # "executions/week" signal the partner kit says to measure; it was written
+    # to skill_reads.jsonl but nothing read it back, so the partner had no way
+    # to see it (S-R10). Local-only, no network call.
+    summary["executions"] = {"total": 0, "last_7d": 0}
+    try:
+        import datetime as _dt
+        meter = container.get_brain_dir().parent / "skill_reads.jsonl"
+        if meter.exists():
+            cutoff = _dt.datetime.now() - _dt.timedelta(days=7)
+            total = week = 0
+            for line in meter.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                total += 1
+                try:
+                    if _dt.datetime.fromisoformat(_json.loads(line)["at"]) >= cutoff:
+                        week += 1
+                except Exception:
+                    pass  # a malformed row still counts toward total, not the week
+            summary["executions"] = {"total": total, "last_7d": week}
+    except Exception:
+        pass
+
     # Overall status
     failing = [k for k, v in summary["checks"].items() if v == "✗"]
     warnings = [k for k, v in summary["checks"].items() if v == "⚠"]
@@ -162,6 +187,11 @@ def status(
             f"  Brain        : not built {summary['checks'].get('brain', '?')} "
             f"(run `praxis build`)"
         )
+    ex = summary["executions"]
+    typer.echo(
+        f"  Executions   : {ex['total']} skill reads "
+        f"({ex['last_7d']} in last 7 days)"
+    )
     typer.echo("")
     typer.echo(f"  Status: {status_icon} {summary['status'].capitalize()}")
     typer.echo("")

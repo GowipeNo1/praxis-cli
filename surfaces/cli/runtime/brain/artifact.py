@@ -162,6 +162,15 @@ def load_artifact(brain_dir: Path, *, verify: bool = True) -> LoadedBrain:
         manifest = BrainManifestContract.from_dict(json.loads(manifest_path.read_text(encoding="utf-8")))
     except json.JSONDecodeError as exc:
         raise BrainError(f"Corrupt brain manifest at {manifest_path}: {exc}")
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        # A structurally-different manifest (older/newer format, or a truncated
+        # write) parses as JSON but breaks from_dict. Fail closed with a clear
+        # message so `praxis mcp` degrades cleanly instead of dumping a traceback
+        # into the agent's server log (S-R10).
+        raise BrainError(
+            f"Incompatible or corrupt brain manifest at {manifest_path} ({exc}). "
+            f"Re-run `praxis build` or `praxis pull`."
+        )
 
     entities = _load_jsonl(brain_dir / NODES_FILE, EntityContract.from_dict)
     claims = _load_jsonl(brain_dir / CLAIMS_FILE, ClaimContract.from_dict)
@@ -180,8 +189,18 @@ def _load_jsonl(path: Path, from_dict) -> List:
     if not path.exists():
         return []
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = line.strip()
-        if line:
+        if not line:
+            continue
+        try:
             out.append(from_dict(json.loads(line)))
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            # A corrupt row must fail closed here, before verify() would — a raw
+            # JSONDecodeError escaping load_artifact dumps a traceback into the
+            # agent's server log instead of a clear "re-pull" message (S-R10).
+            raise BrainError(
+                f"Corrupt brain artifact: {path.name} line {lineno} is unreadable "
+                f"({exc}). Re-run `praxis build` or `praxis pull`."
+            )
     return out

@@ -6,6 +6,9 @@ from pathlib import Path
 
 import typer
 
+from surfaces.cli.app import container
+from surfaces.cli.core.console import console_ui
+
 app = typer.Typer(name="init", help="Initialize a Company Brain for this project.")
 
 
@@ -67,10 +70,11 @@ def init(
         ".rs": "Rust",
     }
     try:
-        for f in project_root.rglob("*"):
-            if f.is_file() and ".git" not in f.parts and ".praxis" not in f.parts:
-                label = ext_labels.get(f.suffix.lower(), "Other")
-                file_counts[label] = file_counts.get(label, 0) + 1
+        with console_ui.status("Scanning project files…"):
+            for f in project_root.rglob("*"):
+                if f.is_file() and ".git" not in f.parts and ".praxis" not in f.parts:
+                    label = ext_labels.get(f.suffix.lower(), "Other")
+                    file_counts[label] = file_counts.get(label, 0) + 1
     except PermissionError:
         pass
 
@@ -105,7 +109,8 @@ def init(
     # Auto-discover and register repositories recursively
     try:
         repo_service = container.get_repository_service()
-        added_repos = repo_service.discover_and_register_repositories(str(project_root))
+        with console_ui.status("Discovering repositories…"):
+            added_repos = repo_service.discover_and_register_repositories(str(project_root))
         if added_repos:
             typer.echo(f"  Registered {len(added_repos)} repository/repositories to workspace '{active_ws}':")
             for r in added_repos:

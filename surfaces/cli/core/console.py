@@ -106,6 +106,14 @@ Version: 1.0.0
     def info(self, message: str) -> None:
         self.console.print(f"[info]i[/info] {message}")
 
+    def status(self, message: str):
+        """Animated spinner for long-running, indeterminate work.
+
+        Usage:  with console_ui.status("Scanning…"): <slow work>
+        rich degrades to a static line automatically when output isn't a TTY.
+        """
+        return self.console.status(message, spinner="dots")
+
     def progress_bar(self) -> Progress:
         return Progress(
             SpinnerColumn(),

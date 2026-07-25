@@ -63,12 +63,14 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
     claims: list = []
     relationships: list = []
     if docs is not None:
-        e, c = compile_repo_docs(docs, source_repo)
+        with console.status(f"Compiling docs from {docs.name}…"):
+            e, c = compile_repo_docs(docs, source_repo)
         for x in e:
             entities[x.id] = x
         claims += c
     if code is not None:
-        e, c, r = compile_repo_code(code, source_repo)
+        with console.status(f"Compiling source from {code.name}…"):
+            e, c, r = compile_repo_code(code, source_repo)
         for x in e:
             entities[x.id] = x
         claims += c
@@ -128,24 +130,25 @@ def build(
     from surfaces.cli.runtime.brain.artifact import write_artifact
 
     repo_svc = container.get_repository_service()
-    entities, claims, relationships, repositories = compile_registered_repos(repo_svc)
-    # Fold the git-history "why" per repo (best-effort; a non-git dir yields none).
-    for r in repo_svc.list_repositories():
-        if getattr(r, "enabled", True) and Path(r.path).exists():
-            claims += _history_claims(Path(r.path), r.name)
-    skills = collect_certified(skills_store())
+    with console.status("Compiling repositories…"):
+        entities, claims, relationships, repositories = compile_registered_repos(repo_svc)
+        # Fold the git-history "why" per repo (best-effort; a non-git dir yields none).
+        for r in repo_svc.list_repositories():
+            if getattr(r, "enabled", True) and Path(r.path).exists():
+                claims += _history_claims(Path(r.path), r.name)
+        skills = collect_certified(skills_store())
 
-    manifest = write_artifact(
-        container.get_brain_dir(),
-        workspace_id="default", workspace_name="default", repositories=repositories,
-        entities=entities, claims=claims, relationships=relationships, skills=skills,
-    )
+        manifest = write_artifact(
+            container.get_brain_dir(),
+            workspace_id="default", workspace_name="default", repositories=repositories,
+            entities=entities, claims=claims, relationships=relationships, skills=skills,
+        )
 
     if not repositories:
         console.warning("No repositories registered. Run `praxis repo add <path>` then `praxis sync`.")
     msg = (f"Brain built — {manifest.knowledge_nodes} entities · {manifest.claims} claims "
            f"· {len(skills)} certified skill(s)")
     (console.success if manifest.knowledge_nodes else console.warning)(msg)
-    console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(repo_names) or 'none'}")
+    console.console.print(f"  [bold]Repositories:[/bold]  {', '.join(rs.id for rs in repositories) or 'none'}")
     console.console.print(f"  [bold]Brain hash:[/bold]    {manifest.brain_hash[:16]}...")
     console.console.print(f"\n  Next: praxis push\n")

@@ -29,8 +29,10 @@ _NS = uuid.NAMESPACE_URL
 # Doc files whose prose is worth mining for conventions.
 _DOC_GLOBS = ("*.md", "*.markdown")
 # Directories that are never a team's own authored docs.
+# ".praxis" holds OUR OWN generated skill markdown — ingesting it makes the brain cite
+# itself as evidence and double-counts on every rebuild.
 _SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
-              "dist", "build", ".ruff_cache", "site-packages"}
+              "dist", "build", ".ruff_cache", "site-packages", ".praxis"}
 
 
 def _checksum(text: str) -> str:

@@ -1,7 +1,7 @@
 """IndexManager — orchestrates registration, execution, and removal of index providers."""
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from surfaces.cli.runtime.contracts.entity_contract import EntityContract
 from surfaces.cli.runtime.contracts.claim_contract import ClaimContract

@@ -286,32 +286,91 @@ class TestInitCommand:
 # praxis sync
 # ══════════════════════════════════════════════════════════════════════════════
 
+class _SyncRepo:
+    """A repository `compile_registered_repos` can actually compile."""
+
+    def __init__(self, name, path):
+        self.name, self.path, self.enabled = name, str(path), True
+
+
+def _container_with_repo(tmp_path, monkeypatch):
+    """Mock container whose workspace holds one real, compilable repo.
+
+    Sync now refuses to seal an empty brain over an existing one, so the happy-path
+    tests must supply something to compile — an empty workspace is the failure case,
+    covered separately below.
+    """
+    monkeypatch.setenv("PRAXIS_BRAIN_DIR", str(tmp_path / "brain"))
+    (tmp_path / "store.py").write_text(
+        "import os\n\nclass Store:\n    def get(self, k):\n        return k\n", encoding="utf-8")
+    c = _make_container()
+    c.get_repository_service.return_value.list_repositories.return_value = [
+        _SyncRepo("r", tmp_path)]
+    c.get_brain_dir.return_value = tmp_path / "brain"
+    return c
+
+
 class TestSyncCommand:
-    def test_sync_runs(self):
+    def test_sync_runs(self, tmp_path, monkeypatch):
         runner = CliRunner()
-        result = runner.invoke(sync_app, [], obj=_make_container())
-        assert result.exit_code == 0
+        result = runner.invoke(sync_app, [], obj=_container_with_repo(tmp_path, monkeypatch))
+        assert result.exit_code == 0, result.output
         assert "Syncing Company Brain" in result.output
 
-    def test_sync_shows_entity_count(self):
+    def test_sync_shows_entity_count(self, tmp_path, monkeypatch):
         runner = CliRunner()
-        result = runner.invoke(sync_app, [], obj=_make_container())
+        result = runner.invoke(sync_app, [], obj=_container_with_repo(tmp_path, monkeypatch))
         assert "entities" in result.output
 
-    def test_sync_shows_duration(self):
+    def test_sync_shows_duration(self, tmp_path, monkeypatch):
         runner = CliRunner()
-        result = runner.invoke(sync_app, [], obj=_make_container())
+        result = runner.invoke(sync_app, [], obj=_container_with_repo(tmp_path, monkeypatch))
         assert "synced in" in result.output
 
-    def test_sync_shows_file_count(self):
+    def test_sync_shows_file_count(self, tmp_path, monkeypatch):
         runner = CliRunner()
-        result = runner.invoke(sync_app, [], obj=_make_container())
+        result = runner.invoke(sync_app, [], obj=_container_with_repo(tmp_path, monkeypatch))
         assert "Files:" in result.output or "files found" in result.output
 
-    def test_sync_workspace_flag(self):
+    def test_sync_workspace_flag(self, tmp_path, monkeypatch):
         runner = CliRunner()
-        result = runner.invoke(sync_app, ["--workspace", "prod"], obj=_make_container())
-        assert result.exit_code == 0
+        result = runner.invoke(sync_app, ["--workspace", "prod"],
+                               obj=_container_with_repo(tmp_path, monkeypatch))
+        assert result.exit_code == 0, result.output
+
+    def test_sync_with_nothing_to_compile_aborts_and_guides(self, tmp_path, monkeypatch):
+        # Regression: sync used to seal a 0-entity brain OVER a good one and report
+        # success — a repo folder rename silently destroyed the compiled brain.
+        monkeypatch.setenv("PRAXIS_BRAIN_DIR", str(tmp_path / "brain"))
+        c = _make_container()
+        c.get_repository_service.return_value.list_repositories.return_value = []
+        result = CliRunner().invoke(sync_app, [], obj=c)
+        assert result.exit_code == 1
+        assert "Nothing compiled" in result.output
+        assert "left untouched" in result.output
+
+    def test_sync_does_not_overwrite_existing_brain_when_empty(self, tmp_path, monkeypatch):
+        from surfaces.cli.runtime.brain.artifact import write_artifact
+        from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+
+        brain = tmp_path / "brain"
+        monkeypatch.setenv("PRAXIS_BRAIN_DIR", str(brain))
+        write_artifact(
+            brain, workspace_id="ws", workspace_name="ws", repositories=[],
+            entities=[EntityContract(id="e1", name="Keep", kind="Class", repository="r",
+                                     document="a.py", chunk="c", evidence_id="ev",
+                                     metadata={})],
+            claims=[], relationships=[],
+        )
+        before = (brain / "manifest.json").read_text(encoding="utf-8")
+
+        c = _make_container()
+        c.get_repository_service.return_value.list_repositories.return_value = []
+        c.get_brain_dir.return_value = brain
+        CliRunner().invoke(sync_app, [], obj=c)
+
+        assert (brain / "manifest.json").read_text(encoding="utf-8") == before, \
+            "an empty sync must never overwrite a compiled brain"
 
 
 # ══════════════════════════════════════════════════════════════════════════════

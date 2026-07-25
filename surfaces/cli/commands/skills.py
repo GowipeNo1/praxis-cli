@@ -35,6 +35,14 @@ DEFAULT_CACHE = Path("data/cache/ruff")
 DEFAULT_REPO = "astral-sh/ruff"
 
 
+@app.callback(invoke_without_command=True)
+def skills_default(ctx: typer.Context) -> None:
+    """List skills when run bare — `praxis skills` is what the docs and onboarding
+    tell people to type, so it must show the listing, not a 'Missing command' error."""
+    if ctx.invoked_subcommand is None:
+        list_cmd()
+
+
 # ── store layout (pure, testable) ──────────────────────────────────────────────
 
 def skills_store() -> Path:
@@ -239,6 +247,16 @@ def list_cmd() -> None:
     typer.echo(f"certified ({len(listing['certified'])}):")
     for n in listing["certified"]:
         typer.echo(f"  {n}")
+
+    # Guide the next step rather than leaving an empty listing dead-ended.
+    if not listing["drafts"] and not listing["certified"]:
+        typer.echo("")
+        typer.echo("  No skills yet. Draft them from your compiled evidence:")
+        typer.echo("    praxis skills draft --docs .    # cluster claims into draft skills")
+        typer.echo("    praxis skills approve <name>    # you certify — named approver")
+    elif listing["drafts"] and not listing["certified"]:
+        typer.echo("")
+        typer.echo(f"  Next: praxis skills approve {listing['drafts'][0]}")
 
 
 @app.command()

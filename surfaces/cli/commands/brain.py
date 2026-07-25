@@ -11,6 +11,7 @@ from typing import Dict, List, Tuple
 import typer
 
 from surfaces.cli.app import container
+from rich.markup import escape  # claim text is data, not console markup
 
 app = typer.Typer(help="Inspect, search, and visualize Company Brain artifacts.")
 
@@ -78,7 +79,7 @@ def inspect_brain(
         for c in hits:
             url = _claim_url(c)
             cite = f"  [dim]{url}[/dim]" if url else ""
-            console.console.print(f"    • {_claim_text(c)}{cite}")
+            console.console.print(f"    • {escape(_claim_text(c))}{cite}")
         if not hits:
             console.console.print("    [dim](no matching claims)[/dim]")
         return
@@ -110,7 +111,7 @@ def search_brain(
     for c in hits:
         url = _claim_url(c)
         cite = f"  [dim]{url}[/dim]" if url else ""
-        console.console.print(f"  • {_claim_text(c)}{cite}")
+        console.console.print(f"  • {escape(_claim_text(c))}{cite}")
     if not hits:
         console.console.print("  [dim](no matching claims)[/dim]")
 

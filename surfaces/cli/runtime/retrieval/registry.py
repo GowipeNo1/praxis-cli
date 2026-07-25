@@ -1,5 +1,5 @@
 """RetrievalRegistry — manages retrieval providers."""
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from surfaces.cli.runtime.retrieval.provider import RetrievalProvider
 

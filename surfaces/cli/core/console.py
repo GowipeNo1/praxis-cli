@@ -25,18 +25,24 @@ class ConsoleUI:
         import json
         from surfaces.cli.core.paths import get_workspace_dir, get_workspaces_dir
 
-        banner = """
-███████╗██╗     ██████╗ ██████╗ ██╗ ██████╗ ███╗   ██╗
-██╔════╝██║     ██╔══██╗██╔══██╗██║██╔═══██╗████╗  ██║
-█████╗  ██║     ██║  ██║██████╔╝██║██║   ██║██╔██╗ ██║
-██╔══╝  ██║     ██║  ██║██╔══██╗██║██║   ██║██║╚██╗██║
-███████╗███████╗██████╔╝██║  ██║██║╚██████╔╝██║ ╚████║
-╚══════╝╚══════╝╚═════╝ ╚═╝  ╚═╝╚═╝ ╚═════╝ ╚═╝  ╚═══╝
+        # The product is praxis-cli; the version comes from package metadata (the same
+        # single source `praxis version` uses). This used to render the donor project's
+        # name in ASCII art plus a hardcoded "1.0.0" — the wrong product and a version
+        # that was never real. (The rebrand test can't see ASCII art: box-drawing glyphs
+        # aren't the literal brand token, which is how this survived.)
+        from surfaces.cli.services.update_service import current_version
 
-The Organizational Intelligence Platform
-Version: 1.0.0
+        banner = """
+██████╗ ██████╗  █████╗ ██╗  ██╗██╗███████╗
+██╔══██╗██╔══██╗██╔══██╗╚██╗██╔╝██║██╔════╝
+██████╔╝██████╔╝███████║ ╚███╔╝ ██║███████╗
+██╔═══╝ ██╔══██╗██╔══██║ ██╔██╗ ██║╚════██║
+██║     ██║  ██║██║  ██║██╔╝ ██╗██║███████║
+╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝╚══════╝
 """
         self.console.print(banner, style="banner")
+        self.console.print("The Organizational Intelligence Platform", style="banner")
+        self.console.print(f"Version: {current_version()}\n", style="banner")
 
         # Dynamic Status Detection for Guided Onboarding Checklist
         home = Path.home()
@@ -78,7 +84,10 @@ Version: 1.0.0
             ("login", "praxis login", "Set up your device identity", is_logged_in),
             ("init", "praxis init", "Initialize project workspace", is_inited),
             ("build", "praxis build", "Compile Company Brain artifact", is_built),
-            ("push", "praxis push", "Publish to Company Brain repo", is_built),
+            # Gated on a real push marker, not on is_built — reusing is_built ticked
+            # "push" complete the moment you built, before anything was published.
+            ("push", "praxis push", "Publish to Company Brain repo",
+             (container.get_brain_dir() / ".pushed").exists()),
             ("connect", "praxis connect", "Connect Claude Code / Cursor", is_connected),
         ]
 

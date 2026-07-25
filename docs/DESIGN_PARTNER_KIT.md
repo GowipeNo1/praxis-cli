@@ -24,10 +24,11 @@ cd <your-repo> && praxis init
 # 4. Compile your Company Brain (deterministic, local, no LLM)
 praxis build            # or: praxis build --docs   to compile ADRs / docs
 
-# 5. Review & certify — YOU are the named approver
-praxis skills           # list drafted skills, each cited to a real file+line
-praxis skills approve <skill>
-praxis build            # re-seal with the approved skills
+# 5. Draft, review & certify — YOU are the named approver
+praxis skills draft --docs .   # cluster the compiled claims into draft skills
+praxis skills                  # list them — every step cited to a real file+line
+praxis skills approve <skill>  # certify it; your name is on it
+praxis build                   # re-seal, now with the certified skill inside
 
 # 6. Publish to your cloud — required; this is how Praxis serves your brain
 #    Uploads the SEALED brain — certified skills + cited claims, NOT your source — to

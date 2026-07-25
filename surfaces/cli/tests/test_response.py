@@ -134,9 +134,12 @@ class TestConfidenceScorer:
     def test_empty_returns_zero(self):
         assert ConfidenceScorer().score("") == 0.0
 
-    def test_dry_run_returns_midrange(self):
+    def test_dry_run_has_no_confidence(self):
+        # A dry run calls no model, so there is nothing to be confident about. This
+        # used to return a hardcoded 0.75 that `praxis ask` rendered as
+        # "Confidence : 0.75 (MEDIUM)" — a fabricated number shown as a measurement.
         score = ConfidenceScorer().score("[DRY RUN — Local] stub response here.")
-        assert score == 0.75
+        assert score == 0.0
 
     def test_assertive_text_higher(self):
         assertive = "Authentication is implemented in auth_service.py. It is clearly defined there."

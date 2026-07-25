@@ -1,6 +1,6 @@
 """ContextBuilder — assembles final evidence-backed retrieval contexts."""
 import time
-from typing import Dict, List
+from typing import Any, Dict, List, Tuple
 
 from surfaces.cli.runtime.retrieval.contracts.query_contract import QueryContract
 from surfaces.cli.runtime.retrieval.contracts.score_contract import ScoreContract

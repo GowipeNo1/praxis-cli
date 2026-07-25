@@ -7,6 +7,10 @@ import typer
 app = typer.Typer(name="sync", help="Update the Company Brain from your codebase.")
 
 
+class _NothingToCompile(Exception):
+    """No reachable repositories — abort before overwriting an existing brain."""
+
+
 @app.callback(invoke_without_command=True)
 def sync(
     ctx: typer.Context,
@@ -40,6 +44,7 @@ def sync(
 
     entity_count = 0
     edge_count = 0
+    nothing_to_compile = False
     try:
         # ── Phase 2: Compile docs + code → write the brain artifact ────────────
         typer.echo("  Compiling...", nl=False)
@@ -49,6 +54,12 @@ def sync(
         from surfaces.cli.runtime.brain.artifact import write_artifact
 
         ents, claims, rels, repositories = compile_registered_repos(container.get_repository_service())
+        # Never seal an empty brain over a real one. Repos that were moved/renamed are
+        # skipped silently upstream, so this path used to overwrite a good artifact with
+        # a 0-entity one and still report success.
+        if not repositories and not ents:
+            nothing_to_compile = True
+            raise _NothingToCompile()
         manifest = write_artifact(
             container.get_brain_dir(),
             workspace_id=workspace, workspace_name=workspace, repositories=repositories,
@@ -58,10 +69,25 @@ def sync(
         entity_count = manifest.knowledge_nodes
         edge_count = len(rels)
         typer.echo(f"   {entity_count} entities")
+    except _NothingToCompile:
+        typer.echo("   nothing to compile")
     except Exception as exc:
         if verbose:
             typer.echo(f"  [compile error: {exc}]")
         typer.echo("   0 entities (compile unavailable)")
+
+    # Raised outside the try: typer.Exit subclasses RuntimeError, so the broad
+    # `except Exception` above would swallow it and report success anyway.
+    if nothing_to_compile:
+        typer.echo("")
+        typer.echo("⚠ Nothing compiled — no reachable repositories.")
+        typer.echo("  Your existing brain was left untouched.")
+        typer.echo("")
+        typer.echo("  Next:")
+        typer.echo("    praxis repo list        — check for repos whose path moved")
+        typer.echo("    praxis init             — register this repo, then re-run sync")
+        typer.echo("")
+        raise typer.Exit(1)
 
     # ── Phase 3: Index  ·  Phase 4: Graph — derived from the compiled brain ────
     idx_count = entity_count

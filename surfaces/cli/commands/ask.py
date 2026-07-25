@@ -61,14 +61,23 @@ def ask(
         enable_routing=not no_routing,
     )
 
-    response = runtime.process(query)
+    try:
+        response = runtime.process(query)
+    except NotImplementedError as exc:
+        # --live with no local model running: report the connector's reason, not a traceback.
+        typer.echo("")
+        typer.echo(f"✗ No live model available: {exc}")
+        typer.echo("  Start a local model, or drop --live to see the dry-run stub.")
+        raise typer.Exit(1)
 
     if raw:
         typer.echo(json.dumps(response.to_dict(), indent=2, default=str))
         return
 
     # ── Formatted output ──────────────────────────────────────────────────────
-    mode = "" if response.dry_run else " [LIVE]"
+    # A dry run calls no model. Label it — the unlabelled case used to be the dry run,
+    # so a canned stub read as a real answer.
+    mode = " [DRY RUN — no model called]" if response.dry_run else " [LIVE]"
     conf_label = _confidence_label(response.confidence)
 
     typer.echo("")
@@ -81,12 +90,22 @@ def ask(
 
     typer.echo("")
 
-    # Metadata row
+    # Metadata row. Never print a confidence figure for a dry run — there is no
+    # measurement behind it.
+    confidence_cell = (
+        "  Confidence : n/a (dry run)" if response.dry_run
+        else f"  Confidence : {response.confidence:.2f} ({conf_label})"
+    )
     typer.echo(
-        f"  Confidence : {response.confidence:.2f} ({conf_label})"
+        f"{confidence_cell}"
         f"  │  Connector: {response.connector_id}{mode}"
         f"  │  Duration: {response.duration_ms}ms"
     )
+    if response.dry_run:
+        typer.echo(
+            "  [no model was called — start a local model and re-run with --live "
+            "for a real answer]"
+        )
 
     if response.citations:
         refs = ", ".join(c.reference for c in response.citations[:5])

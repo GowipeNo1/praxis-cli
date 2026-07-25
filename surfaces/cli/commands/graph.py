@@ -30,7 +30,13 @@ def graph(
     try:
         brain = load_artifact(container.get_brain_dir(), verify=False)
     except BrainError:
-        console.console.print("  No brain artifact yet. Run [bold]praxis sync[/bold] then [bold]praxis build[/bold].\n")
+        console.console.print(
+            "  No brain artifact yet — nothing has been compiled.\n\n"
+            "  [bold]Next:[/bold]\n"
+            "    praxis init           [dim]# register this repo (once per project)[/dim]\n"
+            "    praxis build          [dim]# compile it into your Company Brain[/dim]\n"
+            "    praxis graph <topic>  [dim]# then ask again[/dim]\n"
+        )
         raise typer.Exit(1)
 
     t = target.lower()
@@ -38,7 +44,9 @@ def graph(
     if not entities:
         console.console.print(
             f"  No entities match '{target}' "
-            f"({brain.manifest.knowledge_nodes} in brain). Run [bold]praxis sync[/bold].\n"
+            f"({brain.manifest.knowledge_nodes} in brain).\n\n"
+            f"  Try another topic, or compile more with [bold]praxis build[/bold] "
+            f"([bold]--code .[/bold] to include this repo's source).\n"
         )
         return
 
@@ -55,3 +63,11 @@ def graph(
     console.console.print("")
     if len(entities) > 15:
         console.console.print("  [dim]…truncated. Narrow the target to see the rest.[/dim]\n")
+    # A docs-only build has no edges by design (architecture comes from source), so an
+    # all-empty graph is expected, not a failure — point at the command that fills it in.
+    if not brain.relationships:
+        console.console.print(
+            "  [dim]No relationships in this brain — a docs-only build has no architecture "
+            "edges.[/dim]\n"
+            "  Compile source to populate the graph: [bold]praxis build --code .[/bold]\n"
+        )

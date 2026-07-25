@@ -9,6 +9,7 @@ import json
 import typer
 
 from surfaces.cli.app import container
+from rich.markup import escape  # claim text is data, not console markup
 
 app = typer.Typer(help="Mine git history into evidence-backed claims.")
 
@@ -46,7 +47,7 @@ def scan(
     console.console.print(f"\n  [bold]Sample:[/bold]")
     for c in claims[:show]:
         stmt = c.metadata.get("human_readable", f"{c.subject} {c.predicate} {c.object}")
-        console.console.print(f"    [dim]({c.confidence:.2f})[/dim] {stmt}")
+        console.console.print(f"    [dim]({c.confidence:.2f})[/dim] {escape(stmt)}")
     if len(claims) > show:
         console.console.print(f"    [dim]... and {len(claims) - show} more[/dim]")
 

@@ -28,9 +28,12 @@ class ConfidenceScorer:
         if not raw_text or not raw_text.strip():
             return 0.0
 
-        # Dry-run stubs get a fixed mid-range score
+        # A dry-run stub is not an answer, so it has no confidence to report. This
+        # returned a hardcoded 0.75 that surfaced as "Confidence : 0.75 (MEDIUM)" —
+        # a fabricated number presented as a measurement. Callers must not render a
+        # confidence figure for a dry run (see commands/ask.py).
         if "[dry run" in raw_text.lower():
-            return 0.75
+            return 0.0
 
         words = len(raw_text.split())
         # Very short answers are less confident

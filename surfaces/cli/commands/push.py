@@ -65,6 +65,15 @@ def push(
 
     console.success(f"Pushed and sealed — brain_hash {brain_hash[:12]}…")
 
+    # Record that a push actually happened, so the onboarding checklist can tick "push"
+    # on real evidence instead of inferring it from the brain merely existing.
+    try:
+        marker_dir = container.get_brain_dir()
+        marker_dir.mkdir(parents=True, exist_ok=True)  # push may have deleted the local copy
+        (marker_dir / ".pushed").write_text(brain_hash, encoding="utf-8")
+    except Exception:
+        pass  # marker is cosmetic — never fail a successful push over it
+
     # Auto-sync: after the first push, every `git push` re-syncs the brain. Skipped when
     # this push was itself triggered by the hook (PRAXIS_AUTOSYNC set).
     if not os.environ.get("PRAXIS_AUTOSYNC"):

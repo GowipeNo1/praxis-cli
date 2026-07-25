@@ -47,7 +47,9 @@ class TextCompiler:
             object=chunk.path,
             confidence=1.0,
             evidence=ev_id,
-            metadata={},
+            # object is the file path, a structural fact about the source, not a
+            # verbatim quote of the chunk — the ADR-0001 gate exempts it.
+            metadata={"structural": True},
         )
 
         return [doc_ent], [repo_claim], []

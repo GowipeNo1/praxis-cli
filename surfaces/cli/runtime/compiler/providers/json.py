@@ -53,7 +53,9 @@ class JsonCompiler:
                 object=name,
                 confidence=1.0,
                 evidence=ev_id,
-                metadata={},
+                # `Key_<key>` is a synthesized identifier, not a verbatim quote
+                # of the chunk — structural, so the ADR-0001 gate exempts it.
+                metadata={"structural": True},
             ))
         elif idx is not None:
             name = f"Item_{idx}"

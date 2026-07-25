@@ -2,6 +2,7 @@
 ChunkStore — persists and retrieves ChunkContract lists per repository.
 Storage layout: <workspace>/repositories/chunks/<repo_name>.json
 """
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,7 +17,7 @@ class ChunkStore:
         self.chunks_dir = chunks_dir
 
     def _path(self, repo_name: str) -> Path:
-        return self.chunks_dir / f"{repo_name.lower()}.json"
+        return self.chunks_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     def exists(self, repo_name: str) -> bool:
         return self._path(repo_name).exists()

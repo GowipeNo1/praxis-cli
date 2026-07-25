@@ -7,7 +7,7 @@ test_graph_commands.py) and assert real behaviour on both paths.
 from typer.testing import CliRunner
 
 from surfaces.cli.app import app
-from surfaces.cli.commands.explain import clean_evidence
+from surfaces.cli.commands.explain import render_evidence
 from surfaces.cli.runtime.brain.artifact import write_artifact
 from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
 from surfaces.cli.runtime.contracts.entity_contract import EntityContract
@@ -47,23 +47,28 @@ def test_explain_without_brain_guides_the_next_step(tmp_path, monkeypatch):
     assert "praxis init" in result.output and "praxis build" in result.output
 
 
-def test_explain_strips_markdown_noise_from_evidence(tmp_path, monkeypatch):
-    # Raw markdown leaking onto the terminal reads as broken output in a demo.
+def test_explain_renders_markdown_as_styling_not_raw(tmp_path, monkeypatch):
+    # Markdown emphasis becomes terminal styling: the content survives, the raw `**`
+    # markers do not (they used to be stripped and the altered text quoted — S-R7).
     _seed_brain(tmp_path, monkeypatch, claim_object="Telemetry is **never transmitted.**")
     result = runner.invoke(app, ["explain", "telemetry"])
     assert result.exit_code == 0
     assert "**" not in result.output
+    assert "never transmitted" in result.output
 
 
-def test_clean_evidence_marks_excerpts_and_preserves_whole_sentences():
-    # Prose excerpts end mid-sentence; say so rather than looking mangled.
-    assert clean_evidence("It writes operational") == "It writes operational…"
-    assert clean_evidence("A complete sentence.") == "A complete sentence."
-    # A bare code identifier is the whole value — never imply it was truncated.
-    assert clean_evidence("UpdateService") == "UpdateService"
-    # Long text truncates on a word boundary, never mid-word.
-    long_text = "word " * 60
-    out = clean_evidence(long_text, limit=40)
-    assert out.endswith("…") and len(out) <= 41 and "wor…" not in out
-    # Markdown markers and collapsed whitespace.
-    assert clean_evidence("**bold**  and\n`code`") == "bold and code…"
+def test_render_evidence_preserves_content_and_styles_emphasis():
+    # Emphasis -> Rich styling tags; every content word preserved, nothing deleted.
+    assert render_evidence("**bold**  and\n`code`") == "[bold]bold[/bold] and [cyan]code[/cyan]"
+    # Whole short strings are shown as-is — no spurious mid-sentence ellipsis (the old
+    # display-massaging that made single tokens look truncated is gone; use --verbatim
+    # for exact bytes).
+    assert render_evidence("A complete sentence.") == "A complete sentence."
+    assert render_evidence("UpdateService") == "UpdateService"
+    # A leading list marker and inline link are unwrapped as markdown structure.
+    assert render_evidence("- see [the doc](http://x) now") == "see the doc now"
+    # Markup-looking data is neutralized, never parsed as live console tags.
+    assert render_evidence("[bold]hi[/bold]") == "\\[bold]hi\\[/bold]"
+    # Long text truncates on a word boundary with a real ellipsis, never mid-word.
+    out = render_evidence("word " * 60, limit=40)
+    assert out.endswith("…") and "wor…" not in out

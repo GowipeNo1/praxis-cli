@@ -362,7 +362,7 @@ def approve(
     ctx: typer.Context,
     name: str = typer.Argument(..., help="Draft filename to certify."),
 ) -> None:
-    """Promote a draft to certified. Refuses any [uncited] step, and stamps who
+    """Promote a draft to certified. Refuses any \\[uncited] step, and stamps who
     approved it (ADR-0009) — approving with no `praxis login` profile fails loudly."""
     try:
         target = approve_skill(name, skills_store(), _load_identity(ctx))

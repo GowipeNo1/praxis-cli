@@ -17,8 +17,11 @@ theme = Theme({
 
 class ConsoleUI:
     def __init__(self):
-        self.console = Console(theme=theme, color_system="auto")
-        self.error_console = Console(theme=theme, color_system="auto", stderr=True)
+        # soft_wrap: let the terminal fold long lines instead of Rich hard-breaking
+        # them mid-word — a written artifact path in `repo list`/`brain export` stays
+        # one copy-pasteable token (finding 44).
+        self.console = Console(theme=theme, color_system="auto", soft_wrap=True)
+        self.error_console = Console(theme=theme, color_system="auto", stderr=True, soft_wrap=True)
 
     def print_banner(self) -> None:
         from pathlib import Path

@@ -3,6 +3,7 @@ ManifestStore — persists and retrieves ScanManifestContract objects as JSON.
 One file per repository, stored at:
     <workspace>/repositories/scanner/<repo_name>.json
 """
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 from pathlib import Path
 
@@ -16,7 +17,7 @@ class ManifestStore:
 
     # ── path helper ───────────────────────────────────────────────────────
     def _path(self, repo_name: str) -> Path:
-        return self.scanner_dir / f"{repo_name.lower()}.json"
+        return self.scanner_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     # ── public API ────────────────────────────────────────────────────────
     def exists(self, repo_name: str) -> bool:

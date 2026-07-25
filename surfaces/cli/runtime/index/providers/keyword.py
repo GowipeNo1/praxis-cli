@@ -1,4 +1,5 @@
 """KeywordProvider — builds inverted keyword indexes for fast symbol and claim retrieval."""
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 import re
 from pathlib import Path
@@ -20,7 +21,7 @@ class KeywordProvider:
         self.store_dir = store_dir
 
     def _path(self, repo_name: str) -> Path:
-        return self.store_dir / f"{repo_name.lower()}.json"
+        return self.store_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     def build(
         self,

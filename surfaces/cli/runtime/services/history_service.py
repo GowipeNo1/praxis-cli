@@ -1,6 +1,7 @@
 """HistoryService — runs the git-history scanner and manages the quality gate."""
 from __future__ import annotations
 
+from surfaces.cli.core.paths import flatten_repo_slug
 from pathlib import Path
 from typing import List, Tuple
 
@@ -22,7 +23,7 @@ class HistoryService:
         self._review_dir = review_dir
 
     def _sheet_path(self, repo_name: str) -> Path:
-        return self._review_dir / f"{repo_name.lower()}.jsonl"
+        return self._review_dir / f"{flatten_repo_slug(repo_name)}.jsonl"
 
     def scan(self, repo_name: str, max_commits: int = 2000) -> Tuple[List[ClaimContract], HistoryStats]:
         """Mine a registered repository's git history into claims."""

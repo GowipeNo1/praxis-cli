@@ -2,6 +2,7 @@
 IndexService — handles incremental indexing checks, compile reports, and index persistence.
 Isolation boundary for CLI index commands.
 """
+from surfaces.cli.core.paths import flatten_repo_slug
 import hashlib
 import json
 import time
@@ -37,10 +38,10 @@ class IndexService:
         self._workspace = workspace_name
 
     def _manifest_path(self, repo_name: str) -> Path:
-        return self._indexes_dir / f"{repo_name.lower()}_manifest.json"
+        return self._indexes_dir / f"{flatten_repo_slug(repo_name)}_manifest.json"
 
     def _report_path(self, repo_name: str) -> Path:
-        return self._indexes_dir / f"{repo_name.lower()}_compile_report.json"
+        return self._indexes_dir / f"{flatten_repo_slug(repo_name)}_compile_report.json"
 
     def get_manifest(self, repo_name: str) -> ManifestContract:
         target = self._manifest_path(repo_name)

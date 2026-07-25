@@ -1,4 +1,5 @@
 """PolicyStore — persists policies, reports, and diagnostics."""
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -44,14 +45,14 @@ class PolicyStore:
             "results": [r.to_dict() for r in results],
         }
 
-        with open(reports_dir / f"{repo_name.lower()}_report.json", "w", encoding="utf-8") as fh:
+        with open(reports_dir / f"{flatten_repo_slug(repo_name)}_report.json", "w", encoding="utf-8") as fh:
             json.dump(report, fh, indent=2)
 
-        with open(diags_dir / f"{repo_name.lower()}_diag.json", "w", encoding="utf-8") as fh:
+        with open(diags_dir / f"{flatten_repo_slug(repo_name)}_diag.json", "w", encoding="utf-8") as fh:
             json.dump(diag, fh, indent=2)
 
     def load_cached_report(self, repo_name: str, checksum: str) -> List[Dict[str, Any]] | None:
-        report_file = self._results_dir / "reports" / f"{repo_name.lower()}_report.json"
+        report_file = self._results_dir / "reports" / f"{flatten_repo_slug(repo_name)}_report.json"
         if not report_file.exists():
             return None
         try:

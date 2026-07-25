@@ -1,4 +1,5 @@
 """RetrievalService — handles multi-provider query planning, aggregation, ranking, caching, and diagnostics."""
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 import time
 from pathlib import Path
@@ -90,11 +91,11 @@ class RetrievalService:
         query_hash = str(hash(query_str))
         try:
             # Query cache
-            with open(self._cache_dir / f"{repo_name.lower()}_{query_hash}.json", "w", encoding="utf-8") as fh:
+            with open(self._cache_dir / f"{flatten_repo_slug(repo_name)}_{query_hash}.json", "w", encoding="utf-8") as fh:
                 json.dump(context.to_dict(), fh, indent=2)
             
             # Query diagnostics
-            with open(self._diagnostics_dir / f"{repo_name.lower()}_{query_hash}.json", "w", encoding="utf-8") as fh:
+            with open(self._diagnostics_dir / f"{flatten_repo_slug(repo_name)}_{query_hash}.json", "w", encoding="utf-8") as fh:
                 json.dump(diag, fh, indent=2)
         except Exception:
             pass

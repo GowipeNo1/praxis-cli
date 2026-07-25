@@ -116,15 +116,15 @@ def check_connectors(context: Any) -> DiagnosticResult:
             return DiagnosticResult(
                 name="connectors",
                 status=CheckStatus.WARN,
-                message=f"Available: {live or ['local', 'mcp']}. "
-                        f"Dry-run only (no API key): {dry_only}",
+                message=f"Available: {', '.join(live or ['local', 'mcp'])}. "
+                        f"Dry-run only (no API key): {', '.join(dry_only)}",
                 fix=f"Set API keys to enable live mode: "
                     f"{', '.join(key_map[c] for c in dry_only if c in key_map)}",
             )
         return DiagnosticResult(
             name="connectors",
             status=CheckStatus.PASS,
-            message=f"Connectors available: {ids}",
+            message=f"Connectors available: {', '.join(ids)}",
         )
     except Exception as exc:
         return DiagnosticResult(

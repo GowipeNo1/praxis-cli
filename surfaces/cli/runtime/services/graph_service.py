@@ -1,6 +1,7 @@
 """
 GraphService — handles compilation skip checks, manifest files, reports, and persistence.
 """
+from surfaces.cli.core.paths import flatten_repo_slug
 import hashlib
 import json
 import time
@@ -38,13 +39,13 @@ class GraphService:
         self._builder = GraphBuilder(self._registry)
 
     def _graph_path(self, repo_name: str) -> Path:
-        return self._graph_dir / f"{repo_name.lower()}.json"
+        return self._graph_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     def _manifest_path(self, repo_name: str) -> Path:
-        return self._graph_dir / f"{repo_name.lower()}_graph_manifest.json"
+        return self._graph_dir / f"{flatten_repo_slug(repo_name)}_graph_manifest.json"
 
     def _stats_path(self, repo_name: str) -> Path:
-        return self._graph_dir / f"{repo_name.lower()}_graph_statistics.json"
+        return self._graph_dir / f"{flatten_repo_slug(repo_name)}_graph_statistics.json"
 
     def exists(self, repo_name: str) -> bool:
         return self._graph_path(repo_name).exists()

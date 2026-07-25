@@ -50,14 +50,23 @@ def graph(
         )
         return
 
+    # Brain-derived text (names, kinds, paths) is escaped before reaching Rich: a
+    # bracketed filename like `docs/[draft] spec.md` is ordinary in real repos and
+    # would otherwise be parsed as console markup (or crash with MarkupError).
+    from rich.markup import escape
+
     by_id = {e.id: e for e in brain.entities}
     for e in entities[:15]:
-        console.console.print(f"  [bold cyan]{e.name}[/bold cyan] [{e.kind}]  [dim]{e.document}[/dim]")
+        console.console.print(
+            f"  [bold cyan]{escape(e.name)}[/bold cyan] "
+            f"{escape(f'[{e.kind}]')}  [dim]{escape(str(e.document))}[/dim]"
+        )
         rels = [r for r in brain.relationships if r.source == e.id or r.target == e.id]
         for r in rels[:8]:
             other_id = r.target if r.source == e.id else r.source
             other = by_id.get(other_id)
-            console.console.print(f"     └── [green]{r.type}[/green] → {other.name if other else other_id}")
+            name = other.name if other else other_id
+            console.console.print(f"     └── [green]{escape(r.type)}[/green] → {escape(name)}")
         if not rels:
             console.console.print("     [dim](no relationships)[/dim]")
     console.console.print("")

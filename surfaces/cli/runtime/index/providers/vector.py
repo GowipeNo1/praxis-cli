@@ -1,4 +1,5 @@
 """VectorProvider — generates and stores document chunk vector embeddings."""
+from surfaces.cli.core.paths import flatten_repo_slug
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -17,7 +18,7 @@ class VectorProvider:
         self.store_dir = store_dir
 
     def _path(self, repo_name: str) -> Path:
-        return self.store_dir / f"{repo_name.lower()}.json"
+        return self.store_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     def build(
         self,

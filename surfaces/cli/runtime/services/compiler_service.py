@@ -19,6 +19,7 @@ from surfaces.cli.core.errors import (
     ChunkBuildError,
     CompilerBuildError,
 )
+from surfaces.cli.core.paths import flatten_repo_slug
 
 
 class CompilerService:
@@ -38,7 +39,7 @@ class CompilerService:
         self._workspace = workspace_name
 
     def _path(self, repo_name: str) -> Path:
-        return self._knowledge_dir / f"{repo_name.lower()}.json"
+        return self._knowledge_dir / f"{flatten_repo_slug(repo_name)}.json"
 
     def exists(self, repo_name: str) -> bool:
         return self._path(repo_name).exists()

@@ -21,7 +21,7 @@ Praxis compiles your repositories, architecture decision records (ADRs), ownersh
 # 1. Install Praxis CLI (Private Partner Release)
 pip install --force-reinstall --extra-index-url https://eldrion.in/dist/simple/ praxis-cli
 
-# 2. Establish device identity (15 seconds, offline)
+# 2. Establish device identity (GitHub Device Flow — opens github.com to authorize)
 praxis login
 
 # 3. Initialize your workspace
@@ -48,12 +48,9 @@ Are you a Design Partner onboarding an engineering team? Check out our complete 
 ## 📖 Complete Documentation Index
 
 - [Design Partner Kit](docs/DESIGN_PARTNER_KIT.md) — 30-minute onboarding checklist, 5 recommended questions, feedback form.
-- [CLI Reference Guide](docs/CLI_REFERENCE.md) — Complete command index, options, flags, and examples.
 - [Enterprise Distribution Guide](docs/ENTERPRISE_DISTRIBUTION.md) — Private PyPI release, hosting, and partner tokens.
-- [System Architecture](docs/ARCHITECTURE.md) — Ontology primitives, compilation loop, MCP bridge, and 3-layer telemetry.
-- [MCP Integration Guide](docs/MCP_INTEGRATION_GUIDE.md) — Step-by-step connection for Claude Code, Cursor, Codex, & Gemini.
+- [Antigravity / MCP Integration](docs/antigravity-mcp.md) — Connecting your AI IDE to the Company Brain over MCP.
 - [Privacy & Security Boundary Policy](docs/PRIVACY_AND_SECURITY.md) — Zero-trust code boundary, POSIX permissions, and telemetry opt-out.
-- [Benchmark Evaluation Protocol](benchmarks/README.md) — 100-query benchmark dataset, methodology, and latency metrics.
 
 ---
 
@@ -73,36 +70,31 @@ Developers ask one question immediately: **"What leaves my machine?"**
 
 ## 💡 Essential CLI Commands
 
-### 1. Visual Knowledge Graph (`praxis graph`)
-Render an interactive ASCII visual knowledge graph directly in your terminal:
+### 1. Knowledge Graph (`praxis graph`)
+Render the compiled entities and their relationships for a topic directly in your terminal. Everything shown is read from your sealed brain — nothing is synthesized:
 ```bash
 praxis graph auth
 ```
 ```text
-Praxis Knowledge Graph — 'auth' Subsystem
+Praxis Knowledge Graph — 'auth'
 
-  Authentication [Entity]
-     │
-     ├── OAuth Device Flow (RFC 8628) [Evidence: identity_service.py:44]
-     │     └── ADR-021 (OAuth Device Authorization Architecture)
-     │
-     └── Profile Service [Dependency: profile_service.py:14]
-           └── Enforces 0600 POSIX permissions
+  AuthService [Class]  auth.py
+     └── imports  Session  session.py
 
-  Confidence: 98% · Owner: @platform-team
+  login [Function]  auth.py
+     (no relationships)
 ```
 
-### 2. Deterministic Architecture Explanations (`praxis explain`)
-Explain architectural decisions without running LLMs:
+### 2. Deterministic Explanations (`praxis explain`)
+Explain a compiled topic — components and evidence-backed claims — without running any LLM. Pass any entity or topic your brain contains; unknown topics report "no evidence" rather than inventing an answer:
 ```bash
 praxis explain auth
-praxis explain architecture
 ```
 
-### 3. Automated Hourly Background Sync (`praxis push --auto`)
-Run background automated hourly push of the Company Brain artifact:
+### 3. Automatic Sync on Git Push (`praxis push`)
+The first `praxis push` installs a fail-open git pre-push hook, so every subsequent `git push` rebuilds and pushes your Company Brain automatically — no extra step, team-wide as each developer pushes once:
 ```bash
-praxis push --auto
+praxis push
 ```
 
 ### 4. Self-Healing Diagnostics (`praxis doctor --fix`)

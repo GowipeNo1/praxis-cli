@@ -72,11 +72,12 @@ def test_approve_without_identity_is_refused(tmp_path):
 
 def _isolate_identity(tmp_path, monkeypatch):
     """Point the (import-time) container's identity dir at a scratch dir so the CLI
-    never reads the developer's real ~/.praxis profile. skills_store() is cwd-based,
-    so chdir isolates the draft/certified store too."""
+    never reads the developer's real ~/.praxis profile. skills_store() is now
+    home-based, so PRAXIS_SKILLS_DIR isolates the draft/certified store."""
     workspace = tmp_path / ".praxis" / "workspace"
     workspace.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(container.context, "workspace_dir", workspace)
+    monkeypatch.setenv("PRAXIS_SKILLS_DIR", str(tmp_path / ".praxis" / "skills"))
     monkeypatch.chdir(tmp_path)
     return workspace
 

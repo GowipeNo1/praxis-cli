@@ -49,7 +49,12 @@ def skills_default(ctx: typer.Context) -> None:
 
 def skills_store() -> Path:
     env = os.environ.get("PRAXIS_SKILLS_DIR")
-    return Path(env) if env else Path.cwd() / ".praxis" / "skills"
+    if env:
+        return Path(env)
+    # Under ~/.praxis like the brain/config/skill_reads — NOT cwd-relative, which
+    # crashed when run from an unwritable dir (e.g. C:\Windows\System32).
+    from surfaces.cli.core.paths import get_praxis_dir
+    return get_praxis_dir() / "skills"
 
 
 def _drafts_dir(store: Path) -> Path:

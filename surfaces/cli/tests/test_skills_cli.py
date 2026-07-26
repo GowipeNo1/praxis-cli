@@ -86,3 +86,15 @@ def test_flag_after_positional_argument_is_accepted():
     result = runner.invoke(root_app, ["config", "set-app", "--help"])
     assert result.exit_code == 0, result.output
     assert "No such option" not in result.output
+
+
+def test_skills_store_is_home_based_not_cwd(tmp_path, monkeypatch):
+    r"""Regression: skills_store() defaulted to Path.cwd()/.praxis/skills, which
+    crashed when cwd was unwritable (C:\Windows\System32). It must live under
+    ~/.praxis like the brain/config."""
+    from surfaces.cli.commands.skills import skills_store
+    from surfaces.cli.core.paths import get_praxis_dir
+    monkeypatch.delenv("PRAXIS_SKILLS_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)                      # some other cwd
+    assert skills_store() == get_praxis_dir() / "skills"
+    assert "System32" not in str(skills_store())

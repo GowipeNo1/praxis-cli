@@ -1,6 +1,6 @@
 """praxis connect — wire AI tools to your Company Brain via MCP.
 
-v1 supports Claude Code. Cursor/Codex/Gemini land in Sprint 50.
+Supports Claude Code, Claude Desktop, Cursor, Codex, and Antigravity.
 
 Examples:
   praxis connect            # configure all detected tools

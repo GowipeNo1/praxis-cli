@@ -19,6 +19,7 @@ class ConnectorTarget:
     display_name: str            # "Claude Code"
     config_path: Path            # e.g. ~/.claude.json
     detect_paths: List[Path]     # existence of any = tool installed
+    fmt: str = "json"            # "json" (mcpServers) | "toml" (Codex mcp_servers)
 
     @property
     def is_detected(self) -> bool:
@@ -26,12 +27,20 @@ class ConnectorTarget:
 
     @property
     def is_configured(self) -> bool:
-        import json
         if not self.config_path.exists():
             return False
         try:
-            data = json.loads(self.config_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
+            text = self.config_path.read_text(encoding="utf-8")
+        except OSError:
+            return False
+        if self.fmt == "toml":
+            # Codex uses TOML: a [mcp_servers.<key>] table, not JSON mcpServers.
+            # A hyphenated bare key is valid TOML, so the header is exact.
+            return f"[mcp_servers.{MCP_SERVER_KEY}]" in text
+        import json
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
             return False
         return MCP_SERVER_KEY in data.get("mcpServers", {})
 

@@ -20,6 +20,7 @@ class ConnectorTarget:
     config_path: Path            # e.g. ~/.claude.json
     detect_paths: List[Path]     # existence of any = tool installed
     fmt: str = "json"            # "json" (mcpServers) | "toml" (Codex mcp_servers)
+    remote_style: str = "http"   # "http" (native http entry) | "bridge" (mcp-remote stdio proxy)
 
     @property
     def is_detected(self) -> bool:

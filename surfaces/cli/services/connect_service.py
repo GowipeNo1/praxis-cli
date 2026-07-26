@@ -24,18 +24,33 @@ def _mcp_entry(
     *,
     token: Optional[str] = None,
     workspace_id: Optional[str] = None,
+    style: str = "http",
 ) -> Dict:
     """The MCP server entry to write.
 
     Default: local stdio serving (`praxis mcp`). With `remote` set, an HTTP entry
     pointing at the serving gateway (ADR-0006) — the tool serves fileless from the
     cloud, materializing no local brain dir.
+
+    `style="bridge"` (Claude Desktop): its config accepts only stdio `command`
+    entries, not http ones, so proxy the gateway through `mcp-remote` — a local
+    stdio↔http bridge that forwards the auth header. Re-running `connect` rewrites
+    this entry, so it also refreshes an expired token from the current session.
     """
     if not remote:
         return {"command": "praxis", "args": ["mcp"]}
     url = remote.rstrip("/") + "/mcp"
     if workspace_id:
         url += f"?workspace_id={workspace_id}"
+    if style == "bridge":
+        import sys
+        args = ["-y", "mcp-remote", url]
+        if token:
+            args += ["--header", f"Authorization: Bearer {token}"]
+        # npx is a .cmd on Windows and must be spawned via cmd; elsewhere run it directly.
+        if sys.platform == "win32":
+            return {"command": "cmd", "args": ["/c", "npx", *args]}
+        return {"command": "npx", "args": args}
     entry: Dict = {"type": "http", "url": url}
     if token:
         entry["headers"] = {"Authorization": f"Bearer {token}"}
@@ -74,6 +89,7 @@ class ConnectService:
                 id="claude-desktop", display_name="Claude Desktop",
                 config_path=desktop_config,
                 detect_paths=[desktop_config.parent],
+                remote_style="bridge",  # Desktop's config takes only stdio commands, not http entries
             ),
             ConnectorTarget(
                 id="cursor", display_name="Cursor",
@@ -145,7 +161,7 @@ class ConnectService:
 
         data = self._read_config(target.config_path)
         servers = data.setdefault("mcpServers", {})
-        desired = _mcp_entry(remote, token=token, workspace_id=workspace_id)
+        desired = _mcp_entry(remote, token=token, workspace_id=workspace_id, style=target.remote_style)
 
         if servers.get(MCP_SERVER_KEY) == desired:
             return ConnectResult(

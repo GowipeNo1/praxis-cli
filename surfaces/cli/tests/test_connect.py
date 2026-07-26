@@ -61,6 +61,44 @@ class TestRemoteFanout:
         assert "Claude Code" in result.output
 
 
+class TestDesktopRemoteBridge:
+    """Claude Desktop's config rejects http entries, so a remote connect must
+    write an mcp-remote stdio bridge (which also refreshes the token on re-run)."""
+
+    def _desktop_home(self, tmp_path):
+        import sys
+        if sys.platform == "win32":
+            d = tmp_path / "AppData" / "Roaming" / "Claude"
+        elif sys.platform == "darwin":
+            d = tmp_path / "Library" / "Application Support" / "Claude"
+        else:
+            d = tmp_path / ".config" / "Claude"
+        d.mkdir(parents=True)
+        return tmp_path
+
+    def test_desktop_remote_writes_bridge_not_http(self, tmp_path):
+        import json
+        svc = ConnectService(home=self._desktop_home(tmp_path))
+        r = svc.connect("claude-desktop", remote="https://gw.example",
+                        token="tok123", workspace_id="ws")
+        assert r.action == "configured"
+        cfg = next(p for p in tmp_path.rglob("claude_desktop_config.json"))
+        entry = json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"][MCP_SERVER_KEY]
+        assert "type" not in entry                       # NOT the rejected http entry
+        flat = " ".join([entry["command"], *entry["args"]])
+        assert "mcp-remote" in flat and "gw.example" in flat and "tok123" in flat
+
+    def test_reconnect_refreshes_token(self, tmp_path):
+        import json
+        home = self._desktop_home(tmp_path)
+        ConnectService(home=home).connect("claude-desktop", remote="https://gw.example", token="old")
+        r = ConnectService(home=home).connect("claude-desktop", remote="https://gw.example", token="new")
+        assert r.action == "configured"                  # not "unchanged" — token was refreshed
+        cfg = next(p for p in tmp_path.rglob("claude_desktop_config.json"))
+        flat = json.dumps(json.loads(cfg.read_text(encoding="utf-8")))
+        assert "new" in flat and "old" not in flat
+
+
 class TestConnect:
     def test_connect_writes_entry(self, tmp_path):
         svc = ConnectService(home=_make_claude_home(tmp_path))

@@ -42,7 +42,6 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
     architecture graph + git history come in with `--code`."""
     console = container.context.console
     from surfaces.cli.commands.skills import (
-        DEFAULT_REPO,
         collect_certified,
         compile_repo_code,
         compile_repo_docs,
@@ -57,7 +56,7 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
 
     start = time.perf_counter()
     target = code or docs  # both usually point at the same repo root
-    source_repo = repo if repo != DEFAULT_REPO else f"local/{target.resolve().name}"
+    source_repo = repo or f"local/{target.resolve().name}"
 
     entities: dict = {}
     claims: list = []
@@ -122,7 +121,7 @@ def build(
     code: Path = typer.Option(
         None, help="Build a faithful architecture graph from a repo's own source (offline, no LLM). Merges with --docs."
     ),
-    repo: str = typer.Option("astral-sh/ruff", help="Repo slug / source label (with --docs/--code)."),
+    repo: str = typer.Option(None, help="Source label (with --docs/--code); defaults to local/<dirname>."),
 ) -> None:
     """Build the Company Brain artifact from compiled knowledge + git history."""
     if ctx.invoked_subcommand is not None:

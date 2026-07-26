@@ -21,6 +21,15 @@ from surfaces.cli.app import container
 app = typer.Typer(help="Push the sealed Company Brain to the serving gateway.")
 
 
+def _consume_hint(cfg: dict, base_url: str) -> str:
+    """The `Consume it with:` command. `login`/`push` persist the endpoint to
+    cloud.json and `praxis connect` reads it from there, so we don't reprint the
+    raw gateway URL (infra detail) when a session is saved. Only fall back to the
+    explicit URL when nothing is persisted, so a partner who pushed via env vars
+    still has an endpoint to connect to."""
+    return "praxis connect" if cfg.get("url") else f"praxis connect --remote {base_url}"
+
+
 @app.callback(invoke_without_command=True)
 def push(
     ctx: typer.Context,
@@ -103,5 +112,5 @@ def push(
     else:
         console.console.print(
             f"  Local brain removed ({brain_dir}); the endpoint is now the single source.\n"
-            f"  Consume it with: praxis connect --remote {base_url}\n"
+            f"  Consume it with: {_consume_hint(cfg, base_url)}\n"
         )

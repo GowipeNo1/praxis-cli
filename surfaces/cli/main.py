@@ -16,10 +16,13 @@ def run():
         console_ui.error(str(e))
         sys.exit(e.exit_code)
     except Exception as e:
-        console_ui.error(f"An unexpected error occurred: {e}")
-        # Log the unexpected traceback
+        # Full traceback goes to the log file (and to the console only under
+        # PRAXIS_DEBUG); the user sees one clean line pointing at it.
         from surfaces.cli.core.logger import logger
+        from surfaces.cli.core.paths import get_log_dir
         logger.exception("Unexpected error:")
+        console_ui.error(f"An unexpected error occurred: {e}")
+        console_ui.error(f"Details: {get_log_dir() / 'praxis.log'}  (set PRAXIS_DEBUG=1 for full trace)")
         sys.exit(1)
 
 if __name__ == "__main__":

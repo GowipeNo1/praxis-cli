@@ -220,7 +220,8 @@ class ConnectService:
     def _connect_toml(self, target: ConnectorTarget, remote: Optional[str]) -> ConnectResult:
         if remote:
             raise ConnectError(
-                "Codex supports local stdio serving only — run `praxis connect codex` without --remote."
+                "Codex serves local stdio only — it cannot use the remote gateway. "
+                "Connect it locally: `praxis connect codex --remote ''` (or after `praxis logout`)."
             )
         text = target.config_path.read_text(encoding="utf-8") if target.config_path.exists() else ""
         desired = _toml_upsert_block(text, MCP_SERVER_KEY, self._CODEX_BLOCK)

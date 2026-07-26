@@ -30,6 +30,37 @@ class TestDetection:
             ConnectService(home=tmp_path).get_target("vscode")
 
 
+class TestRemoteFanout:
+    """A persisted remote session makes `remote` default on. Bare `connect` then
+    fans out to every tool — and Codex (stdio-only) must be skipped, not abort the
+    whole batch with exit 50 (the shell bug)."""
+
+    def test_codex_rejects_remote_at_service(self, tmp_path):
+        (tmp_path / ".codex").mkdir()
+        with pytest.raises(ConnectError, match="local stdio"):
+            ConnectService(home=tmp_path).connect("codex", remote="https://gw.example")
+
+    def test_bare_connect_with_remote_skips_codex_not_aborts(self, tmp_path, monkeypatch):
+        from typer.testing import CliRunner
+
+        import surfaces.cli.services.connect_service as cs_mod
+        from surfaces.cli.services import cloud_client
+        from surfaces.cli.app import app
+
+        (tmp_path / ".claude").mkdir()   # Claude Code detected (JSON, remote-capable)
+        (tmp_path / ".codex").mkdir()    # Codex detected (TOML, stdio-only)
+        real = cs_mod.ConnectService
+        monkeypatch.setattr(cs_mod, "ConnectService", lambda: real(home=tmp_path))
+        # An active remote session → remote defaults on for the whole batch.
+        monkeypatch.setattr(cloud_client, "load_cloud_config",
+                            lambda: {"url": "https://gw.example", "workspace": "ws"})
+
+        result = CliRunner().invoke(app, ["connect"])
+        assert result.exit_code == 0, result.output          # no exit-50 abort
+        assert "Codex" in result.output                       # shown, skipped, not fatal
+        assert "Claude Code" in result.output
+
+
 class TestConnect:
     def test_connect_writes_entry(self, tmp_path):
         svc = ConnectService(home=_make_claude_home(tmp_path))

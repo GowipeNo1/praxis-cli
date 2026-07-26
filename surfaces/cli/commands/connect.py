@@ -65,7 +65,21 @@ def connect(
         if tool:
             results = [conn(tool)]
         else:
-            results = [conn(t.id) for t in svc.targets()]
+            # Fan out over every detected tool. One tool that can't take this
+            # config (e.g. Codex can't serve from a remote gateway) must be
+            # skipped with its reason, never abort the whole batch.
+            from surfaces.cli.contracts.connect_contract import ConnectResult
+
+            results = []
+            for t in svc.targets():
+                try:
+                    results.append(conn(t.id))
+                except ConnectError as exc:
+                    results.append(ConnectResult(
+                        target_id=t.id, display_name=t.display_name,
+                        action="skipped", config_path=str(t.config_path),
+                        detail=str(exc),
+                    ))
         _show_results(results, json_out)
 
         if any(r.action == "configured" for r in results):

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
 from surfaces.cli.core.git import Commit, GitProvider
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+from praxis.contracts.claim_contract import ClaimContract
 from surfaces.cli.runtime.contracts.evidence_contract import EvidenceContract
 from surfaces.cli.runtime.compiler.extractors.evidence import (
     make_claim_id,

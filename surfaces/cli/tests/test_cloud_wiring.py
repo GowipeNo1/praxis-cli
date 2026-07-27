@@ -17,9 +17,9 @@ from surfaces.cli.core.errors import BrainError
 from surfaces.cli.contracts.connect_contract import MCP_SERVER_KEY
 from surfaces.cli.services.connect_service import ConnectService
 from surfaces.cli.services import cloud_client
-from surfaces.cli.runtime.brain.artifact import load_artifact, write_artifact, MANIFEST_FILE
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.brain.artifact import load_artifact, write_artifact, MANIFEST_FILE
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
 
 SKILL = "team-rule.md"
 SKILL_BODY = "# Rule\n\n- Branch before committing. [evidence](https://x.example/CONTRIBUTING.md#L1)\n"

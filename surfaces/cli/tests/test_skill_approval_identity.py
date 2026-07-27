@@ -112,7 +112,7 @@ def test_sealed_brain_carries_approver(tmp_path):
     certified = collect_certified(store)
     assert certified and "approved_by: Ada Lovelace" in next(iter(certified.values()))
 
-    from surfaces.cli.runtime.brain.artifact import write_artifact, load_artifact
+    from praxis.brain.artifact import write_artifact, load_artifact
     brain_dir = tmp_path / "brain"
     write_artifact(
         brain_dir,

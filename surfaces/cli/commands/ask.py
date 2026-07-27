@@ -27,8 +27,8 @@ def _answer_from_brain(ctx: typer.Context, question: str, raw: bool) -> None:
     from surfaces.cli.commands.explain import render_evidence
     from surfaces.cli.core.console import console_ui
     from surfaces.cli.core.errors import BrainError
-    from surfaces.cli.runtime.brain.artifact import load_artifact
-    from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
+    from praxis.brain.artifact import load_artifact
+    from praxis.brain.mcp_server import BrainMCPServer
 
     console = console_ui.console
 

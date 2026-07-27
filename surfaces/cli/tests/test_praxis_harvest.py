@@ -55,15 +55,26 @@ def test_rebrand_complete_no_residual_eldrion():
 
 
 def test_wire_and_format_constants_preserved():
-    """Compatibility contracts must remain byte-identical to the praxis brain."""
-    text = (PKG_ROOT / "runtime" / "brain" / "mcp_server.py").read_text(encoding="utf-8")
-    assert 'PROTOCOL_VERSION = "2024-11-05"' in text
+    """Compatibility contracts must remain byte-identical to the praxis brain.
+
+    Asserted against the value the client actually serves rather than the text of
+    a file: since S-P1 the server lives in the shared core, and a grep for a
+    literal in a path that no longer exists guards nothing.
+    """
+    from praxis.brain.mcp_server import PROTOCOL_VERSION
+    from praxis.contracts.brain_manifest_contract import (
+        BRAIN_FORMAT_VERSION,
+        BRAIN_SCHEMA_VERSION,
+    )
+
+    assert PROTOCOL_VERSION == "2024-11-05"
+    assert (BRAIN_FORMAT_VERSION, BRAIN_SCHEMA_VERSION) == ("2.0.0-alpha", "1")
 
 
 def test_skill_read_meter_records_executions(tmp_path):
     """Reading a certified skill appends a timestamped event (executions/week meter, G6a)."""
-    from surfaces.cli.runtime.brain.artifact import write_artifact, load_artifact
-    from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
+    from praxis.brain.artifact import write_artifact, load_artifact
+    from praxis.brain.mcp_server import BrainMCPServer
 
     brain_dir = tmp_path / "brain"
     write_artifact(

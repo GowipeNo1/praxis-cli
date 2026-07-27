@@ -5,6 +5,8 @@ with "Missing command" — while the onboarding kit and README tell partners to 
 exactly that. It now lists, and an empty store guides the next step instead of
 dead-ending.
 """
+import pathlib
+
 from typer.testing import CliRunner
 
 from surfaces.cli.app import app
@@ -13,9 +15,12 @@ runner = CliRunner()
 
 
 def _isolate_store(tmp_path, monkeypatch):
-    # skills_store() resolves off the cwd's .praxis dir; run from a scratch dir so the
-    # test never reads or writes the developer's real skill store.
+    # skills_store() resolves off `~/.praxis` — it moved there so the CLI stops
+    # writing into whatever cwd it was launched from. chdir alone therefore
+    # isolates nothing: without repointing home these tests read and assert
+    # against the developer's real skill store, passing or failing by accident.
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(pathlib.Path, "home", lambda: tmp_path)
 
 
 def test_bare_skills_lists_instead_of_erroring(tmp_path, monkeypatch):

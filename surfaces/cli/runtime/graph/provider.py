@@ -1,9 +1,9 @@
 """GraphProvider interface protocol."""
 from typing import List, Protocol, Tuple, runtime_checkable
 
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.relationship_contract import RelationshipContract
 from surfaces.cli.runtime.graph.contracts.node_contract import NodeContract
 from surfaces.cli.runtime.graph.contracts.edge_contract import EdgeContract
 

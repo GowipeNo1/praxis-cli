@@ -1,11 +1,11 @@
 """Tests for BrainMCPServer — the stdio MCP tool surface over a brain artifact."""
 import pytest
 
-from surfaces.cli.runtime.brain.artifact import load_artifact, write_artifact
-from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.brain.artifact import load_artifact, write_artifact
+from praxis.brain.mcp_server import BrainMCPServer
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.relationship_contract import RelationshipContract
 
 
 @pytest.fixture
@@ -37,10 +37,14 @@ def brain(tmp_path):
 
 
 class TestTools:
-    def test_list_tools_returns_four_tools(self, brain):
+    def test_list_tools_exposes_the_shared_core_surface(self, brain):
+        """Since S-P1 the client serves the shared core's server, so the four
+        original tools are joined by the governance.* and session.* tools the
+        kernel already served over the gateway. One core, one tool surface."""
         server = BrainMCPServer(brain)
         names = {t["name"] for t in server.list_tools()}
-        assert names == {"search", "ask", "graph", "skills"}
+        assert {"search", "ask", "graph", "skills"} <= names
+        assert {"governance.status", "session.create", "get_context"} <= names
 
     def test_search_finds_matching_claim(self, brain):
         server = BrainMCPServer(brain)
@@ -109,7 +113,9 @@ class TestJsonRpcFraming:
     def test_tools_list(self, brain):
         server = BrainMCPServer(brain)
         resp = server.handle_request({"jsonrpc": "2.0", "method": "tools/list", "id": 2})
-        assert len(resp["result"]["tools"]) == 4
+        names = {t["name"] for t in resp["result"]["tools"]}
+        assert {"search", "ask", "graph", "skills"} <= names
+        assert all(t.get("inputSchema") for t in resp["result"]["tools"])
 
     def test_tools_call_wraps_result_as_text_content(self, brain):
         server = BrainMCPServer(brain)

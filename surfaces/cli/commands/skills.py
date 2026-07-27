@@ -27,7 +27,7 @@ import typer
 
 from surfaces.cli.contracts.identity_contract import UserIdentity
 
-from surfaces.cli.runtime.skills.skill_distiller import (
+from praxis.distiller.skill_distiller import (
     SkillDraft,
     distill,
     is_certifiable,
@@ -243,7 +243,7 @@ def compile_registered_repos(repo_service):
 
     The 4th element is a list of RepositorySource so the sealed manifest records what
     the brain was built from (surfaced by `praxis status` as "built from: ...")."""
-    from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
+    from praxis.contracts.brain_manifest_contract import RepositorySource
     entities: dict = {}
     claims: list = []
     relationships: list = []

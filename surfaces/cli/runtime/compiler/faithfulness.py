@@ -7,7 +7,7 @@ real navigational fact about the source rather than quoting it — a JSON/YAML
 `structural` flag is set by the compiler providers at emission; this module is
 what makes it load-bearing.
 """
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+from praxis.contracts.claim_contract import ClaimContract
 
 
 def is_faithful(claim: ClaimContract, chunk_text: str) -> bool:

@@ -51,7 +51,7 @@ def sync(
         from surfaces.cli.commands.skills import (
             collect_certified, compile_registered_repos, skills_store,
         )
-        from surfaces.cli.runtime.brain.artifact import write_artifact
+        from praxis.brain.artifact import write_artifact
 
         ents, claims, rels, repositories = compile_registered_repos(container.get_repository_service())
         # Never seal an empty brain over a real one. Repos that were moved/renamed are

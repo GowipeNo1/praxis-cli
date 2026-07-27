@@ -475,13 +475,17 @@ class IdentityAlreadyExistsError(IdentityError):
         super().__init__(message)
 
 
-class ConnectError(CLIError):
-    """Exception raised when `praxis connect` fails to configure an AI tool."""
-    def __init__(self, message: str):
-        super().__init__(message, exit_code=50)
+# Brain and connect errors are raised by the shared core (praxis), which is
+# deliberately free of any CLI framework, so they cannot subclass ClickException.
+# Re-bound here so a single name works whichever layer raises; `main.py` maps
+# them to these exit codes at the process boundary.
+from praxis.errors import BrainError, ConnectError, PraxisError  # noqa: F401,E402
+
+CORE_ERROR_EXIT_CODES = {ConnectError: 50, BrainError: 51}
 
 
-class BrainError(CLIError):
-    """Exception raised when Company Brain build/push/pull/serve operations fail."""
-    def __init__(self, message: str):
-        super().__init__(message, exit_code=51)
+def core_exit_code(exc: PraxisError) -> int:
+    for kind, code in CORE_ERROR_EXIT_CODES.items():
+        if isinstance(exc, kind):
+            return code
+    return 1

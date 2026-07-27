@@ -36,8 +36,8 @@ def mcp(ctx: typer.Context) -> None:
         return
 
     from surfaces.cli.core.errors import BrainError
-    from surfaces.cli.runtime.brain.artifact import load_artifact
-    from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
+    from praxis.brain.artifact import load_artifact
+    from praxis.brain.mcp_server import BrainMCPServer
 
     brain_dir = container.get_brain_dir()
     try:
@@ -46,7 +46,14 @@ def mcp(ctx: typer.Context) -> None:
         _log(str(exc))
         raise typer.Exit(1)
 
-    server = BrainMCPServer(brain)
+    def _count_skill_read(_name: str) -> None:
+        # Local-only telemetry counter (ADR-0008); honours the opt-out, never
+        # transmitted. The shared core writes the skill_reads meter itself and
+        # calls back here so it never has to import a client service.
+        from surfaces.cli.services.telemetry_service import TelemetryService
+        TelemetryService().record_event("skill_read")
+
+    server = BrainMCPServer(brain, on_skill_read=_count_skill_read)
     _log(f"Serving brain: {brain.manifest.knowledge_nodes} entities, {brain.manifest.claims} claims")
 
     sys.stdout.reconfigure(encoding="utf-8")

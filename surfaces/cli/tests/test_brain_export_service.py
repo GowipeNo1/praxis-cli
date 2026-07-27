@@ -5,11 +5,11 @@ import subprocess
 from surfaces.cli.contracts.repository_contract import RepositoryContract
 from surfaces.cli.core.git import GitProvider
 from surfaces.cli.core.repository import RepositoryRepository
-from surfaces.cli.runtime.brain.artifact import load_artifact
+from praxis.brain.artifact import load_artifact
 from surfaces.cli.runtime.compiler.registry import build_default_registry
 from surfaces.cli.runtime.chunk.chunk_store import ChunkStore
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
 from surfaces.cli.runtime.services.brain_export_service import BrainExportService
 from surfaces.cli.runtime.services.compiler_service import CompilerService
 from surfaces.cli.runtime.services.history_service import HistoryService

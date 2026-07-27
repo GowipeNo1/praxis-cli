@@ -47,7 +47,7 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
         compile_repo_docs,
         skills_store,
     )
-    from surfaces.cli.runtime.brain.artifact import write_artifact
+    from praxis.brain.artifact import write_artifact
 
     for path in (docs, code):
         if path is not None and not path.exists():
@@ -80,7 +80,7 @@ def _build_offline(docs: Path | None, code: Path | None, repo: str) -> None:
 
     skills = collect_certified(skills_store())
     brain_dir = container.get_brain_dir()
-    from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
+    from praxis.contracts.brain_manifest_contract import RepositorySource
     manifest = write_artifact(
         brain_dir,
         workspace_id="spike",
@@ -135,7 +135,7 @@ def build(
     from surfaces.cli.commands.skills import (
         collect_certified, compile_registered_repos, skills_store,
     )
-    from surfaces.cli.runtime.brain.artifact import write_artifact
+    from praxis.brain.artifact import write_artifact
 
     repo_svc = container.get_repository_service()
     with console.status("Compiling repositories…"):

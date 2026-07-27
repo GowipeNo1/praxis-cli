@@ -26,7 +26,7 @@ def test_status_single_sources_entity_count_from_brain(tmp_path):
 
     with patch.object(container, "get_brain_dir", return_value=brain_dir), \
          patch.object(container, "get_active_workspace_name", return_value="prod"), \
-         patch("surfaces.cli.runtime.brain.artifact.load_artifact",
+         patch("praxis.brain.artifact.load_artifact",
                return_value=_fake_brain(nodes=3, claims=5)):
         result = runner.invoke(app, ["status", "--json"])
 

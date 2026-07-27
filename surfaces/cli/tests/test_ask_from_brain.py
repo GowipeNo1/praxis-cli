@@ -22,10 +22,10 @@ import pytest
 from typer.testing import CliRunner
 
 from surfaces.cli.commands.ask import app as ask_app
-from surfaces.cli.runtime.brain.artifact import write_artifact
-from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.brain.artifact import write_artifact
+from praxis.brain.mcp_server import BrainMCPServer
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
 
 runner = CliRunner()
 
@@ -168,7 +168,7 @@ def test_a_rare_deontic_word_still_searches(brain_dir):
     """The converse: 'must' stays a real search term where it is not ubiquitous —
     the fix must be corpus-derived, not a bigger banned-word list.
     """
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     brain = load_artifact(brain_dir, verify=False)
     # Only one of these three claims carries "reviewed".
@@ -233,7 +233,7 @@ def test_raw_emits_the_claims_and_their_permalinks(brain_dir):
 
 def test_mcp_search_view_carries_the_permalink(brain_dir):
     """An agent over MCP received claims with no evidence_url — an uncited citation."""
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     server = BrainMCPServer(load_artifact(brain_dir, verify=False))
     results = server.call_tool("search", {"query": "auth client"})["results"]
@@ -243,7 +243,7 @@ def test_mcp_search_view_carries_the_permalink(brain_dir):
 
 def test_mcp_search_drops_function_words(brain_dir):
     """Same ranking rule as the CLI — an absent topic must return nothing."""
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     server = BrainMCPServer(load_artifact(brain_dir, verify=False))
     assert server.call_tool("search", {"query": "what is the kubernetes ingress policy"})["results"] == []

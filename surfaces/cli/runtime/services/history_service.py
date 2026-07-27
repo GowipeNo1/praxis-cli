@@ -8,7 +8,7 @@ from typing import List, Tuple
 from surfaces.cli.core.git import GitProvider
 from surfaces.cli.core.repository import RepositoryRepository
 from surfaces.cli.core.errors import RepositoryNotFoundError, CLIError
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+from praxis.contracts.claim_contract import ClaimContract
 from surfaces.cli.runtime.history.git_history import GitHistoryScanner, HistoryStats
 from surfaces.cli.runtime.history.quality_gate import (
     GateResult,

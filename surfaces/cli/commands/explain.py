@@ -60,7 +60,7 @@ def explain(
     # from the command table.
     from surfaces.cli.app import container
     from surfaces.cli.core.errors import BrainError
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     console = container.context.console
     console.console.print(f"\n[bold]Praxis Brain Explanation: '{topic}'[/bold]\n")

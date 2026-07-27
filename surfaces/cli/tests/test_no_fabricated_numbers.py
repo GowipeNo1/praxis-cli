@@ -22,9 +22,9 @@ import pytest
 from typer.testing import CliRunner
 
 from surfaces.cli.app import app
-from surfaces.cli.runtime.brain.artifact import write_artifact
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.brain.artifact import write_artifact
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
 from surfaces.cli.runtime.history.quality_gate import (
     MIN_REVIEWED,
     score_reviews,

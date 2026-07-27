@@ -13,8 +13,8 @@ from typing import List
 
 from surfaces.cli.core.errors import CompilerBuildError
 from surfaces.cli.core.repository import RepositoryRepository
-from surfaces.cli.runtime.brain.artifact import write_artifact
-from surfaces.cli.runtime.contracts.brain_manifest_contract import (
+from praxis.brain.artifact import write_artifact
+from praxis.contracts.brain_manifest_contract import (
     BrainManifestContract,
     RepositorySource,
 )

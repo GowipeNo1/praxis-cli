@@ -6,7 +6,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 from surfaces.cli.app import app
-from surfaces.cli.core.errors import CLIError
+from surfaces.cli.core.errors import CLIError, PraxisError, core_exit_code
 from surfaces.cli.core.console import console_ui
 
 def run():
@@ -15,6 +15,12 @@ def run():
     except CLIError as e:
         console_ui.error(str(e))
         sys.exit(e.exit_code)
+    except PraxisError as e:
+        # The shared core raises framework-free exceptions, so click never sees
+        # them. Without this they fell through to the generic handler and a real,
+        # actionable message ("re-run praxis build") read as an internal crash.
+        console_ui.error(str(e))
+        sys.exit(core_exit_code(e))
     except Exception as e:
         # Full traceback goes to the log file (and to the console only under
         # PRAXIS_DEBUG); the user sees one clean line pointing at it.

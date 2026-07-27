@@ -81,7 +81,7 @@ def test_bulleted_rule_has_no_leading_marker(tmp_path):
 
 
 def test_rendered_skill_has_no_doubled_bullets(tmp_path):
-    from surfaces.cli.runtime.skills.skill_distiller import distill, render_skill
+    from praxis.distiller.skill_distiller import distill, render_skill
 
     _write(tmp_path, "RULES.md", _BULLET_MD)
     claims, _ = _docs_claims_and_chunks(tmp_path)

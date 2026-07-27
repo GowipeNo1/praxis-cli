@@ -189,7 +189,7 @@ def check_mcp_server(_context: Any) -> DiagnosticResult:
     """Is `praxis mcp` resolvable? (This is what `praxis connect` launches.)"""
     try:
         import surfaces.cli.commands.mcp  # noqa: F401
-        import surfaces.cli.runtime.brain.mcp_server  # noqa: F401
+        import praxis.brain.mcp_server  # noqa: F401
     except Exception as exc:
         return DiagnosticResult(
             name="mcp",

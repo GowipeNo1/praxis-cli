@@ -10,9 +10,9 @@ from surfaces.cli.runtime.graph.validator import GraphValidator
 from surfaces.cli.runtime.graph.optimizer import GraphOptimizer
 from surfaces.cli.runtime.graph.builder import GraphBuilder
 from surfaces.cli.runtime.graph.registry import build_default_registry
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.relationship_contract import RelationshipContract
 from surfaces.cli.core.errors import (
     GraphValidationError, GraphIntegrityError, DuplicateNodeError, MissingEvidenceError
 )
@@ -169,7 +169,7 @@ class TestGraphBuilder:
 class TestProviders:
     def test_configuration_graph_provider(self):
         from surfaces.cli.runtime.graph.providers.configuration import ConfigurationGraphProvider
-        from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+        from praxis.contracts.claim_contract import ClaimContract
         p = ConfigurationGraphProvider()
         ent_config = EntityContract("c1", "db_url", "Config", "backend", "a.py", "chunk1", "ev1", {})
         ent_secret = EntityContract("s1", "db_password", "Secret", "backend", "a.py", "chunk1", "ev1", {})
@@ -184,7 +184,7 @@ class TestProviders:
 
     def test_dependency_graph_provider(self):
         from surfaces.cli.runtime.graph.providers.dependency import DependencyGraphProvider
-        from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+        from praxis.contracts.relationship_contract import RelationshipContract
         p = DependencyGraphProvider()
         
         # 1. relative URIs

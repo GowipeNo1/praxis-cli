@@ -22,7 +22,7 @@ def graph(
         return
 
     from surfaces.cli.core.errors import BrainError
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     console = container.context.console
     console.console.print(f"\n[bold]Praxis Knowledge Graph — '{target or 'all'}'[/bold]\n")

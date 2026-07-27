@@ -10,6 +10,10 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Proprietary" }
 dependencies = [
+    # The shared core: brain artifact, MCP serving, distiller, cloud transport
+    # (ADR-0013). praxis-cli is the client surface over it and owns the `praxis`
+    # console script; the core declares none, so installing both cannot collide.
+    "praxis-core>=0.1.0",
     "typer>=0.9",
     "click>=8.1",
     "rich>=13.0",

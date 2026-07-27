@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+from praxis.contracts.claim_contract import ClaimContract
 
 PRECISION_THRESHOLD = 0.80     # Sprint 49-A gate
 MIN_REVIEWED = 20              # need a meaningful sample before the metric counts

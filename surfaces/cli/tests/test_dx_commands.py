@@ -356,8 +356,8 @@ class TestSyncCommand:
         assert "left untouched" in result.output
 
     def test_sync_does_not_overwrite_existing_brain_when_empty(self, tmp_path, monkeypatch):
-        from surfaces.cli.runtime.brain.artifact import write_artifact
-        from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+        from praxis.brain.artifact import write_artifact
+        from praxis.contracts.entity_contract import EntityContract
 
         brain = tmp_path / "brain"
         monkeypatch.setenv("PRAXIS_BRAIN_DIR", str(brain))

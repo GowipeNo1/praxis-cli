@@ -9,7 +9,7 @@ from surfaces.cli.runtime.index.providers.vector import VectorProvider
 from surfaces.cli.runtime.index.providers.keyword import KeywordProvider
 from surfaces.cli.runtime.index.providers.symbol import SymbolProvider
 from surfaces.cli.runtime.index.providers.metadata import MetadataProvider
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.contracts.entity_contract import EntityContract
 from surfaces.cli.core.errors import DuplicateSymbolError, IndexBuildError
 
 
@@ -87,7 +87,7 @@ class TestMetadataProvider:
         assert meta["entity_kinds"]["Class"] == 1
 
     def test_build_relationships(self, tmp_path):
-        from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+        from praxis.contracts.relationship_contract import RelationshipContract
         p = MetadataProvider(tmp_path)
         rel = RelationshipContract("r1", "s", "t", "CALLS", "ev1", {})
         meta = p.build("repo", "ws", [], [], [rel])
@@ -118,7 +118,7 @@ class TestProviderErrors:
             
     def test_keyword_provider_errors(self, tmp_path):
         from unittest.mock import patch
-        from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+        from praxis.contracts.claim_contract import ClaimContract
         p = KeywordProvider(tmp_path)
         ent = make_entity("Foo")
         claim = ClaimContract("cl1", "Subject", "owns", "Object", 1.0, "ev1", {})

@@ -82,7 +82,7 @@ def status(
     try:
         brain_dir = container.get_brain_dir()
         if (brain_dir / "manifest.json").exists():
-            from surfaces.cli.runtime.brain.artifact import load_artifact
+            from praxis.brain.artifact import load_artifact
             brain = load_artifact(brain_dir, verify=True)
             summary["brain"] = {
                 "entities": brain.manifest.knowledge_nodes,

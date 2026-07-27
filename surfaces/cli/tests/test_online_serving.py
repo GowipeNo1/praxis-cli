@@ -20,9 +20,9 @@ from unittest.mock import patch
 
 from surfaces.cli.app import app, container
 from surfaces.cli.core.errors import BrainError
-from surfaces.cli.runtime.brain.artifact import load_artifact, write_artifact
-from surfaces.cli.runtime.brain.mcp_server import BrainMCPServer
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
+from praxis.brain.artifact import load_artifact, write_artifact
+from praxis.brain.mcp_server import BrainMCPServer
+from praxis.contracts.claim_contract import ClaimContract
 
 runner = CliRunner()
 

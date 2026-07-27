@@ -80,7 +80,7 @@ def test_code_claims_are_faithful_permalinked_and_cover_four_predicates(tmp_path
 
 def test_build_code_seals_a_docs_free_architecture_brain(tmp_path, monkeypatch):
     from surfaces.cli.commands.build import app as build_app
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     repo = tmp_path / "repo"
     _write(repo, "fixture.py", _FIXTURE_PY)  # NO markdown at all
@@ -97,7 +97,7 @@ def test_build_code_seals_a_docs_free_architecture_brain(tmp_path, monkeypatch):
 
 def test_build_merges_code_and_docs_into_one_brain(tmp_path, monkeypatch):
     from surfaces.cli.commands.build import app as build_app
-    from surfaces.cli.runtime.brain.artifact import load_artifact
+    from praxis.brain.artifact import load_artifact
 
     repo = tmp_path / "repo"
     _write(repo, "fixture.py", _FIXTURE_PY)

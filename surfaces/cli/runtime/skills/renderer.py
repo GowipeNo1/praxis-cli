@@ -13,9 +13,9 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Dict, List
 
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.relationship_contract import RelationshipContract
 
 _HISTORY_PREDICATES = {
     "is_change_hotspot",

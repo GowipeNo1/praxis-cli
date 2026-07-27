@@ -2,11 +2,11 @@
 import pytest
 
 from surfaces.cli.core.errors import BrainError
-from surfaces.cli.runtime.brain.artifact import load_artifact, write_artifact
-from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.brain.artifact import load_artifact, write_artifact
+from praxis.contracts.brain_manifest_contract import RepositorySource
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.relationship_contract import RelationshipContract
 
 
 def _entity(i):

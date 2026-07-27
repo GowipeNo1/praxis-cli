@@ -14,9 +14,9 @@ from types import SimpleNamespace
 from typer.testing import CliRunner
 
 from surfaces.cli.app import app, container
-from surfaces.cli.runtime.brain.artifact import write_artifact
-from surfaces.cli.runtime.contracts.brain_manifest_contract import RepositorySource
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.brain.artifact import write_artifact
+from praxis.contracts.brain_manifest_contract import RepositorySource
+from praxis.contracts.entity_contract import EntityContract
 
 runner = CliRunner()
 

@@ -3,9 +3,9 @@ import pytest
 from pathlib import Path
 
 from surfaces.cli.runtime.contracts.chunk_contract import ChunkContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.relationship_contract import RelationshipContract
+from praxis.contracts.entity_contract import EntityContract
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.relationship_contract import RelationshipContract
 from surfaces.cli.runtime.contracts.evidence_contract import EvidenceContract
 from surfaces.cli.runtime.chunk.chunk_store import ChunkStore
 from surfaces.cli.runtime.compiler.registry import build_default_registry

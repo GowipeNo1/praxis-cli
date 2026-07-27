@@ -31,9 +31,9 @@ from typer.testing import CliRunner
 from surfaces.cli.app import app, container
 from surfaces.cli.core.errors import BrainError
 from surfaces.cli.services import cloud_client
-from surfaces.cli.runtime.brain.artifact import load_artifact, write_artifact, MANIFEST_FILE
-from surfaces.cli.runtime.contracts.claim_contract import ClaimContract
-from surfaces.cli.runtime.contracts.entity_contract import EntityContract
+from praxis.brain.artifact import load_artifact, write_artifact, MANIFEST_FILE
+from praxis.contracts.claim_contract import ClaimContract
+from praxis.contracts.entity_contract import EntityContract
 
 runner = CliRunner()
 

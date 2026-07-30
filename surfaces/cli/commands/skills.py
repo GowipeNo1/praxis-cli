@@ -21,7 +21,7 @@ import os
 from dataclasses import replace
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import typer
 
@@ -55,6 +55,16 @@ def skills_store() -> Path:
     # crashed when run from an unwritable dir (e.g. C:\Windows\System32).
     from surfaces.cli.core.paths import get_praxis_dir
     return get_praxis_dir() / "skills"
+
+
+def hardware_registry_path() -> Path:
+    """Where this workspace records the authenticators allowed to certify (ADR-0018).
+
+    Beside the skills store, not beside the profile: the registry answers "may
+    this key certify into THIS store", so `PRAXIS_SKILLS_DIR` isolates both
+    together and no second env var is needed.
+    """
+    return skills_store().parent / "hardware_keys.json"
 
 
 def _drafts_dir(store: Path) -> Path:
@@ -118,11 +128,22 @@ def _stamp_approval(md: str, identity: UserIdentity) -> str:
     return f"---\n{stamp}---\n\n{md}"
 
 
-def approve_skill(name: str, store: Path, identity: Optional[UserIdentity]) -> Path:
+def approve_skill(
+    name: str,
+    store: Path,
+    identity: Optional[UserIdentity],
+    signer: Optional[Callable[[bytes], dict]] = None,
+) -> Path:
     """Promote <store>/drafts/<name> to <store>/certified/<name>, stamping WHO
     approved it into the frontmatter (ADR-0009). Refuses any draft with an
     [uncited] step (ADR-0002) and refuses anonymous approval (no identity).
-    Raises ValueError on missing draft / uncited step / no identity."""
+    Raises ValueError on missing draft / uncited step / no identity.
+
+    `signer` is the ADR-0018 hardware-key seam: a callable taking the challenge
+    and returning a FIDO2 assertion. Given one, the certified file carries a
+    signature over its own bytes — the ADR-0009 stamp included — and the
+    signature is verified BEFORE the draft is consumed, so a bad touch leaves the
+    draft intact. Omitted (the default), behaviour is exactly today's."""
     if identity is None:
         raise ValueError(
             "no identity — certification records a named human approver (ADR-0002/0009). "
@@ -139,12 +160,37 @@ def approve_skill(name: str, store: Path, identity: Optional[UserIdentity]) -> P
             f"{name} has an [uncited] step — fix its source evidence before approving; "
             f"certification refuses unsourced steps (ADR-0002)."
         )
+    certified = _stamp_approval(md, identity)
+    if signer is not None:
+        certified = _sign_approval(certified, signer)
     dst = _certified_dir(store)
     dst.mkdir(parents=True, exist_ok=True)
     target = dst / name
-    target.write_text(_stamp_approval(md, identity), encoding="utf-8")
+    target.write_text(certified, encoding="utf-8")
     src.unlink()
     return target
+
+
+def _sign_approval(certified: str, signer: Callable[[bytes], dict]) -> str:
+    """Ask the authenticator to sign the stamped bytes, then verify what came back.
+
+    Verifying here — before the draft is consumed — is what makes a failed touch
+    a no-op rather than a half-certified skill. Raises ValueError so the CLI's
+    existing error path reports it unchanged."""
+    from praxis.brain.hardware_signing import (
+        SignatureError,
+        signing_challenge,
+        stamp_signature,
+        verify_signature,
+    )
+
+    try:
+        signed = stamp_signature(certified, **signer(signing_challenge(certified)))
+        registry = hardware_registry_path()
+        verify_signature(signed, registry=registry if registry.exists() else None)
+    except SignatureError as exc:
+        raise ValueError(f"hardware-key signing failed, nothing certified: {exc}") from exc
+    return signed
 
 
 _APPROVED_BY_RE = re.compile(r"^approved_by:\s*(.+)$", re.MULTILINE)
@@ -365,12 +411,65 @@ def _load_identity(ctx: typer.Context) -> Optional[UserIdentity]:
 def approve(
     ctx: typer.Context,
     name: str = typer.Argument(..., help="Draft filename to certify."),
+    hardware_key: bool = typer.Option(
+        False,
+        "--hardware-key",
+        help="Require a FIDO2 security-key touch and sign the certified bytes (ADR-0018).",
+    ),
 ) -> None:
     """Promote a draft to certified. Refuses any \\[uncited] step, and stamps who
-    approved it (ADR-0009) — approving with no `praxis login` profile fails loudly."""
+    approved it (ADR-0009) — approving with no `praxis login` profile fails loudly.
+
+    With --hardware-key the approval is additionally signed by a registered
+    security key (`praxis keys register`), so the approver's identity no longer
+    rests on an editable local profile alone. Verify later with
+    `praxis skills verify`."""
+    signer = None
+    if hardware_key:
+        from surfaces.cli.services.hardware_key import NoAuthenticatorError, hardware_signer
+
+        try:
+            signer = hardware_signer(hardware_registry_path())
+        except NoAuthenticatorError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(1)
+        typer.echo("touch your security key to certify…")
     try:
-        target = approve_skill(name, skills_store(), _load_identity(ctx))
+        target = approve_skill(name, skills_store(), _load_identity(ctx), signer=signer)
     except ValueError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1)
     typer.echo(f"certified -> {target}")
+
+
+@app.command("verify")
+def verify_cmd() -> None:
+    """Check the hardware-key signature on every certified skill (ADR-0018).
+
+    A skill with no signature is reported `unsigned` — legitimate under ADR-0009,
+    not a failure. A signature that does not check out exits non-zero: the bytes
+    changed after the approver touched their key."""
+    from praxis.brain.hardware_signing import SignatureError, verify_signature
+
+    store = skills_store()
+    certified = _certified_dir(store)
+    names = sorted(f.name for f in certified.glob("*.md")) if certified.exists() else []
+    if not names:
+        typer.echo("no certified skills to verify")
+        return
+
+    registry = hardware_registry_path()
+    failures = 0
+    for name in names:
+        try:
+            status, detail = verify_signature(
+                (certified / name).read_text(encoding="utf-8"),
+                registry=registry if registry.exists() else None,
+            )
+            typer.echo(f"  {status:8} {name}  — {detail}")
+        except SignatureError as exc:
+            failures += 1
+            typer.echo(f"  INVALID  {name}  — {exc}", err=True)
+    if failures:
+        typer.echo(f"{failures} certified skill(s) failed signature verification", err=True)
+        raise typer.Exit(1)

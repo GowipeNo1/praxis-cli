@@ -23,7 +23,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+# ADR-0018: `--hardware-key` needs a FIDO2 authenticator. Optional so the CLI
+# installs without it; in `dev` so the signing suite actually runs.
+hardware = ["fido2>=1.1"]
+dev = ["pytest>=7.0", "fido2>=1.1"]
 
 [project.scripts]
 praxis = "surfaces.cli.main:run"

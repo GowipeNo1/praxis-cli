@@ -10,11 +10,24 @@ from pathlib import Path
 from typing import Optional
 
 HOOK_MARKER = "# praxis-autosync"
+# The sync is a convenience; the push is the user's actual intent. So the sync is
+# *timeboxed*, not merely fail-open — an unbounded `praxis build` here held every
+# push open with all output on /dev/null, which reads as a dead network rather
+# than as a hook (praxis 2026-07-30). "Fail-open" must mean bounded in time, not
+# just zero on exit.
 _HOOK_BLOCK = (
     f"{HOOK_MARKER} — keep the Company Brain synced on every git push (installed by `praxis push`).\n"
-    "# Fail-open: never blocks your push. Disable by removing this block.\n"
-    "PRAXIS_AUTOSYNC=1 praxis build >/dev/null 2>&1 && PRAXIS_AUTOSYNC=1 praxis push >/dev/null 2>&1 \\\n"
-    "  || echo \"praxis: brain auto-sync skipped this push (run 'praxis push' manually)\" >&2\n"
+    "# Fail-open AND timeboxed: this can never block or delay your push.\n"
+    "# Disable by removing this block; retune with PRAXIS_AUTOSYNC_TIMEOUT (seconds).\n"
+    'if _praxis_tmo=$(command -v timeout || command -v gtimeout); then\n'
+    '  "$_praxis_tmo" "${PRAXIS_AUTOSYNC_TIMEOUT:-90}" sh -c \\\n'
+    "    'PRAXIS_AUTOSYNC=1 praxis build >/dev/null 2>&1 && PRAXIS_AUTOSYNC=1 praxis push >/dev/null 2>&1' \\\n"
+    "    || echo \"praxis: brain auto-sync skipped this push (run 'praxis push' manually)\" >&2\n"
+    "else\n"
+    # macOS ships no `timeout`. Skipping beats running something we cannot bound.
+    "  echo \"praxis: brain auto-sync skipped — no 'timeout' available to bound it "
+    "(brew install coreutils, or run 'praxis push' manually)\" >&2\n"
+    "fi\n"
 )
 _HOOK_SCRIPT = "#!/bin/sh\n" + _HOOK_BLOCK + "exit 0\n"
 

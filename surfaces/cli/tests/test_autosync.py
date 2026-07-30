@@ -84,6 +84,41 @@ class TestTheHookCannotHangAPush:
         text = (tmp_path / ".git" / "hooks" / "pre-push").read_text(encoding="utf-8")
         assert "PRAXIS_AUTOSYNC_TIMEOUT" in text
 
+    def test_an_already_installed_unbounded_hook_is_upgraded(self, tmp_path):
+        """Every machine that ran `praxis push` before this fix carries the
+        hanging version. `already enabled` would leave them all broken, since
+        the marker is present — so a stale block is replaced, not skipped."""
+        _mk_git(tmp_path)
+        hook = tmp_path / ".git" / "hooks" / "pre-push"
+        hook.write_text(
+            "#!/bin/sh\n"
+            f"{_HOOK_MARKER} — keep the Company Brain synced on every git push.\n"
+            "PRAXIS_AUTOSYNC=1 praxis build >/dev/null 2>&1\n"
+            "exit 0\n", encoding="utf-8")
+
+        assert _install_pre_push_hook(tmp_path) == "upgraded"
+        text = hook.read_text(encoding="utf-8")
+        assert "PRAXIS_AUTOSYNC_TIMEOUT" in text
+        assert text.count(_HOOK_MARKER) == 1, "upgrade must replace the block, not append a second"
+
+    def test_a_users_own_hook_survives_the_upgrade(self, tmp_path):
+        _mk_git(tmp_path)
+        hook = tmp_path / ".git" / "hooks" / "pre-push"
+        hook.write_text(
+            "#!/bin/sh\necho mine\n"
+            f"{_HOOK_MARKER} — old block\n"
+            "PRAXIS_AUTOSYNC=1 praxis build >/dev/null 2>&1\n"
+            "exit 0\n", encoding="utf-8")
+        assert _install_pre_push_hook(tmp_path) == "upgraded"
+        text = hook.read_text(encoding="utf-8")
+        assert "echo mine" in text
+        assert "PRAXIS_AUTOSYNC_TIMEOUT" in text
+
+    def test_a_current_hook_is_left_alone(self, tmp_path):
+        _mk_git(tmp_path)
+        assert _install_pre_push_hook(tmp_path) == "enabled"
+        assert _install_pre_push_hook(tmp_path) == "already enabled"
+
     def test_sync_is_skipped_rather_than_unbounded_when_timeout_is_missing(self, tmp_path):
         """macOS ships no `timeout`. Skipping the sync there is the right trade:
         the sync is a convenience, never finishing is not."""

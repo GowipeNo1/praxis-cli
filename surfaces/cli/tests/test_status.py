@@ -42,3 +42,26 @@ def test_status_shows_real_active_workspace(tmp_path):
         result = runner.invoke(app, ["status", "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["workspace"] == "prod"
+
+
+def test_status_breaks_executions_down_by_actor(tmp_path):
+    """S-M1: a workspace is multiplayer, so the executions summary names who ran
+    what. Pre-S-M1 rows carry no actor and are reported as unattributed, never
+    credited to whoever is running status now."""
+    brain_dir = tmp_path / "brain"
+    brain_dir.mkdir()
+    meter = brain_dir.parent / "skill_reads.jsonl"
+    meter.write_text(
+        json.dumps({"skill": "r.md", "at": "2026-07-31T10:00:00", "actor": "alice"}) + "\n"
+        + json.dumps({"skill": "r.md", "at": "2026-07-31T10:01:00", "actor": "bob"}) + "\n"
+        + json.dumps({"skill": "r.md", "at": "2026-07-31T10:02:00", "actor": "alice"}) + "\n"
+        + json.dumps({"skill": "r.md", "at": "2026-07-31T10:03:00"}) + "\n",
+        encoding="utf-8",
+    )
+    with patch.object(container, "get_brain_dir", return_value=brain_dir):
+        result = runner.invoke(app, ["status", "--json"])
+
+    assert result.exit_code == 0, result.output
+    ex = json.loads(result.output)["executions"]
+    assert ex["total"] == 4
+    assert ex["by_actor"] == {"alice": 2, "bob": 1, "unattributed": 1}

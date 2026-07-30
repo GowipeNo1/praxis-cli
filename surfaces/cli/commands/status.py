@@ -108,24 +108,32 @@ def status(
     # "executions/week" signal the partner kit says to measure; it was written
     # to skill_reads.jsonl but nothing read it back, so the partner had no way
     # to see it (S-R10). Local-only, no network call.
-    summary["executions"] = {"total": 0, "last_7d": 0}
+    # Per-actor breakdown (S-M1): a workspace is multiplayer, so an unattributed
+    # count cannot answer "is my teammate's agent using what I certified?"
+    summary["executions"] = {"total": 0, "last_7d": 0, "by_actor": {}}
     try:
         import datetime as _dt
         meter = container.get_brain_dir().parent / "skill_reads.jsonl"
         if meter.exists():
             cutoff = _dt.datetime.now() - _dt.timedelta(days=7)
             total = week = 0
+            by_actor: dict = {}
             for line in meter.read_text(encoding="utf-8").splitlines():
                 line = line.strip()
                 if not line:
                     continue
                 total += 1
                 try:
-                    if _dt.datetime.fromisoformat(_json.loads(line)["at"]) >= cutoff:
+                    rec = _json.loads(line)
+                    # Rows written before S-M1 carry no actor — shown as such,
+                    # never folded into whoever is running status now.
+                    actor = rec.get("actor") or "unattributed"
+                    by_actor[actor] = by_actor.get(actor, 0) + 1
+                    if _dt.datetime.fromisoformat(rec["at"]) >= cutoff:
                         week += 1
                 except Exception:
                     pass  # a malformed row still counts toward total, not the week
-            summary["executions"] = {"total": total, "last_7d": week}
+            summary["executions"] = {"total": total, "last_7d": week, "by_actor": by_actor}
     except Exception:
         pass
 
@@ -192,6 +200,8 @@ def status(
         f"  Executions   : {ex['total']} skill reads "
         f"({ex['last_7d']} in last 7 days)"
     )
+    for actor, n in sorted(ex.get("by_actor", {}).items(), key=lambda kv: (-kv[1], kv[0])):
+        typer.echo(f"                 {actor}: {n}")
     typer.echo("")
     typer.echo(f"  Status: {status_icon} {summary['status'].capitalize()}")
     typer.echo("")

@@ -53,6 +53,16 @@ def mcp(ctx: typer.Context) -> None:
         from surfaces.cli.services.telemetry_service import TelemetryService
         TelemetryService().record_event("skill_read")
 
+    def _local_actor():
+        """Who this stdio server executes as (S-M1) — the same profile `whoami`
+        and `skills approve` resolve, so the executor and the certifier are the
+        same kind of name. None when no profile exists: the core then falls back
+        to $PRAXIS_IDENTITY, and an unattributed execution stays unattributed."""
+        from surfaces.cli.commands.skills import _load_identity
+        ident = _load_identity(ctx)
+        return ident.name if ident else None
+
+    actor = _local_actor()
     server = BrainMCPServer(brain, on_skill_read=_count_skill_read)
     _log(f"Serving brain: {brain.manifest.knowledge_nodes} entities, {brain.manifest.claims} claims")
 
@@ -70,7 +80,7 @@ def mcp(ctx: typer.Context) -> None:
             continue
 
         try:
-            response = server.handle_request(request)
+            response = server.handle_request(request, actor=actor)
         except Exception as exc:
             _log(f"Unhandled error: {exc}")
             response = {

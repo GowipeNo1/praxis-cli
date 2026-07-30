@@ -127,7 +127,8 @@ class TestExecutionsReadable:
              patch.object(container, "get_active_workspace_name", return_value="prod"):
             result = runner.invoke(app, ["status", "--json"])
         assert result.exit_code == 0, result.output
-        assert json.loads(result.output)["executions"] == {"total": 0, "last_7d": 0}
+        assert json.loads(result.output)["executions"] == {
+            "total": 0, "last_7d": 0, "by_actor": {}}  # by_actor added by S-M1
 
 
 # ── Clause 3: degrade with a clear message, never a traceback ────────────────

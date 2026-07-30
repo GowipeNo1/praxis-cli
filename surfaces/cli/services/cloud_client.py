@@ -21,6 +21,7 @@ from praxis.cloud.client import (  # noqa: F401 — the client's cloud seam
     _unpack,
     add_member,
     authenticate,
+    list_members,
     manifest_brain_hash,
     manifest_workspace_id,
     pack_dir,
@@ -29,6 +30,7 @@ from praxis.cloud.client import (  # noqa: F401 — the client's cloud seam
     push,
     push_bytes,
     remote_call,
+    remove_member,
 )
 
 from surfaces.cli.core.paths import get_praxis_dir

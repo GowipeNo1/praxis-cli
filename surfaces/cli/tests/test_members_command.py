@@ -40,6 +40,26 @@ class _StubGateway(BaseHTTPRequestHandler):
                                     "github_id": str(gid), "added": True})
         self._json(404, {"error": "not found"})
 
+    def do_GET(self):
+        if self.path.startswith("/workspace/members"):
+            if self.headers.get("Authorization") != "Bearer sess.alice.signed":
+                return self._json(401, {"error": "unauthorized"})
+            return self._json(200, {"workspace_id": "alice/repo", "owner": "1001",
+                                    "members": ["2002"]})
+        self._json(404, {"error": "not found"})
+
+    def do_DELETE(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path == "/workspace/members":
+            if self.headers.get("Authorization") != "Bearer sess.alice.signed":
+                return self._json(401, {"error": "unauthorized"})
+            gid = body.get("github_id") or {"bob": "2002"}.get(body.get("login"))
+            if gid is None:
+                return self._json(400, {"error": "no such github user"})
+            return self._json(200, {"workspace_id": body.get("workspace_id"),
+                                    "github_id": str(gid), "removed": True})
+        self._json(404, {"error": "not found"})
+
     def _json(self, status, obj):
         raw = json.dumps(obj).encode("utf-8")
         self.send_response(status)
@@ -91,5 +111,43 @@ def test_members_add_command_uses_cloud_config():
 def test_members_add_command_requires_login():
     # no cloud.json, no env -> the command refuses cleanly
     result = runner.invoke(app, ["members", "add", "bob"])
+    assert result.exit_code == 1
+    assert "Not logged in" in result.output
+
+
+# ── S-M2: membership you can see and revoke ────────────────────────────────────
+
+def test_members_list_command_shows_owner_and_members():
+    with _stub() as base_url:
+        cloud_client.save_cloud_config({"url": base_url, "token": "sess.alice.signed",
+                                        "workspace": "alice/repo"})
+        result = runner.invoke(app, ["members", "list"])
+        assert result.exit_code == 0, result.output
+        assert "alice/repo" in result.output
+        assert "1001" in result.output and "2002" in result.output
+
+
+def test_members_remove_command_calls_the_gateway():
+    with _stub() as base_url:
+        cloud_client.save_cloud_config({"url": base_url, "token": "sess.alice.signed",
+                                        "workspace": "alice/repo"})
+        result = runner.invoke(app, ["members", "remove", "bob"])
+        assert result.exit_code == 0, result.output
+        assert "Removed bob" in result.output
+
+
+def test_members_list_and_remove_surface_a_gateway_refusal():
+    # a non-owner session is 403'd by the real gateway; the stub 401s on a bad token
+    with _stub() as base_url:
+        cloud_client.save_cloud_config({"url": base_url, "token": "sess.bob.signed",
+                                        "workspace": "alice/repo"})
+        for argv in (["members", "list"], ["members", "remove", "bob"]):
+            result = runner.invoke(app, argv)
+            assert result.exit_code == 1, result.output
+            assert "gateway refused" in result.output
+
+
+def test_members_remove_requires_login():
+    result = runner.invoke(app, ["members", "remove", "bob"])
     assert result.exit_code == 1
     assert "Not logged in" in result.output

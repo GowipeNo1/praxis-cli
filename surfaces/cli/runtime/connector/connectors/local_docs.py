@@ -33,7 +33,18 @@ _DOC_GLOBS = ("*.md", "*.markdown")
 # ".praxis" holds OUR OWN generated skill markdown — ingesting it makes the brain cite
 # itself as evidence and double-counts on every rebuild.
 _SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache",
-              "dist", "build", ".ruff_cache", "site-packages", ".praxis"}
+              "dist", "build", ".ruff_cache", "site-packages", ".praxis",
+              # Third-party source copied into the tree. It is not this company's
+              # knowledge, and it is what pushed the brain artifact past the
+              # gateway's upload limit (413) — a vendored sqlite3.c amalgamation
+              # alone is 9 MB of claims nobody will ever ask about.
+              "vendored", "vendor", "third_party", "thirdparty", "external",
+              ".next", ".nuxt", "target", ".terraform", "Pods"}
+
+# A source file this large is generated, minified, or an amalgamation — never
+# something a human wrote and might ask about. Skipping it keeps the brain
+# small and the build fast.
+MAX_SOURCE_BYTES = 1_000_000
 
 
 def _checksum(text: str) -> str:

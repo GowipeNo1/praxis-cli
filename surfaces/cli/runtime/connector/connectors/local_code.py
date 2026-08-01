@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Iterator, List, Tuple
 
 from surfaces.cli.runtime.chunk.providers.source import SourceChunker
-from surfaces.cli.runtime.connector.connectors.local_docs import _SKIP_DIRS
+from surfaces.cli.runtime.connector.connectors.local_docs import MAX_SOURCE_BYTES, _SKIP_DIRS
 from surfaces.cli.runtime.contracts.chunk_contract import ChunkContract
 from surfaces.cli.runtime.contracts.document_contract import DocumentContract
 
@@ -69,6 +69,8 @@ def _iter_code_files(root: Path) -> Iterator[Tuple[Path, str]]:
             continue
         if any(part in _SKIP_DIRS for part in path.relative_to(root).parts):
             continue
+        if path.stat().st_size > MAX_SOURCE_BYTES:
+            continue  # generated / minified / amalgamated — see MAX_SOURCE_BYTES
         lang = _EXT_LANG.get(path.suffix.lower())
         if lang:
             yield path, lang
